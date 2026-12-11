@@ -48,14 +48,26 @@ export const volumeController = new VolumeController({
   },
 });
 
-function pickInitialPlayer(players: Player[], localClientId: string | null): string | null {
-  const saved = (() => {
-    try {
-      return localStorage.getItem(ACTIVE_PLAYER_KEY);
-    } catch {
-      return null;
-    }
-  })();
+export function pickInitialPlayer(
+  players: Player[],
+  localClientId: string | null,
+  savedOverride?: string | null
+): string | null {
+  const saved =
+    savedOverride !== undefined
+      ? savedOverride
+      : (() => {
+          try {
+            return localStorage.getItem(ACTIVE_PLAYER_KEY);
+          } catch {
+            return null;
+          }
+        })();
+
+  // Always preserve the user's saved browser speaker even before Sendspin reconnects
+  if (saved && localClientId && saved === localClientId) {
+    return localClientId;
+  }
 
   const usable = players.filter((p) => p.enabled && p.available);
   if (saved && usable.some((p) => p.player_id === saved)) return saved;
@@ -66,7 +78,7 @@ function pickInitialPlayer(players: Player[], localClientId: string | null): str
   const visibleRoom = usable.find((p) => !p.hide_in_ui && p.provider !== "sendspin");
   if (visibleRoom) return visibleRoom.player_id;
 
-  if (localClientId && usable.some((p) => p.player_id === localClientId)) return localClientId;
+  if (localClientId) return localClientId;
   return usable[0]?.player_id ?? players[0]?.player_id ?? null;
 }
 
@@ -145,13 +157,13 @@ interface TuneMAState {
   playQueueIndex: (queueId: string, indexOrItemId: number | string) => Promise<void>;
   removeQueueItem: (queueId: string, itemId: string) => Promise<void>;
   clearQueue: (queueId: string) => Promise<void>;
-  enableLocalPlayerAndSelect: () => Promise<void>;
-  disableLocalPlayer: () => void;
+  ensureLocalPlayerReady: (fromUserGesture?: boolean) => Promise<boolean>;
 }
 
 let initialized = false;
 let toastSeq = 1;
 let playGeneration = 0;
+let localReadyWait: Promise<boolean> | null = null;
 
 /**
  * Pass full Track objects (with provider_mappings) directly so Music Assistant
@@ -227,10 +239,13 @@ export const useStore = create<TuneMAState>((set, get) => ({
           }
           set((st) => {
             const players = { ...st.players, [p.player_id]: p };
-            const activePlayerId =
-              st.activePlayerId && players[st.activePlayerId]
-                ? st.activePlayerId
-                : pickInitialPlayer(Object.values(players), st.sendspin.clientId);
+            const keepCurrent =
+              Boolean(st.activePlayerId) &&
+              (Boolean(players[st.activePlayerId!]) ||
+                st.activePlayerId === st.sendspin.clientId);
+            const activePlayerId = keepCurrent
+              ? st.activePlayerId
+              : pickInitialPlayer(Object.values(players), st.sendspin.clientId);
             return { players, activePlayerId };
           });
         }
@@ -238,10 +253,12 @@ export const useStore = create<TuneMAState>((set, get) => ({
         set((st) => {
           const players = { ...st.players };
           delete players[object_id];
+          const isSelectedLocal =
+            st.activePlayerId === object_id && object_id === st.sendspin.clientId;
           return {
             players,
             activePlayerId:
-              st.activePlayerId === object_id
+              st.activePlayerId === object_id && !isSelectedLocal
                 ? pickInitialPlayer(Object.values(players), st.sendspin.clientId)
                 : st.activePlayerId,
           };
@@ -322,6 +339,21 @@ export const useStore = create<TuneMAState>((set, get) => ({
       // Ignore storage errors
     }
     set({ activePlayerId: playerId });
+    const localId = get().sendspin.clientId;
+    if (localId && playerId === localId) {
+      // Start synchronously inside the user's click gesture so Web Audio unlocks cleanly
+      void get()
+        .ensureLocalPlayerReady(true)
+        .then((ready) => {
+          if (!ready && localSendspin.getStatus().error) {
+            get().toast(localSendspin.getStatus().error!, "error");
+          }
+        });
+      if (get().players[playerId]?.available) {
+        void get().refreshQueueItems(playerId);
+      }
+      return;
+    }
     void get().refreshQueueItems(playerId);
   },
 
@@ -352,14 +384,17 @@ export const useStore = create<TuneMAState>((set, get) => ({
       const manifests: Record<string, ProviderManifest> = {};
       for (const m of manifestsList || []) manifests[m.domain] = m;
 
-      const activePlayerId = pickInitialPlayer(
-        playersList || [],
-        get().sendspin.clientId
-      );
+      const localId = get().sendspin.clientId;
+      const activePlayerId = pickInitialPlayer(playersList || [], localId);
 
       set({ players, queues, providers: providers || [], manifests, activePlayerId });
       if (activePlayerId) {
-        void get().refreshQueueItems(activePlayerId);
+        if (localId && activePlayerId === localId && !get().sendspin.connected) {
+          // Silently reconnect the already-selected browser player on page load
+          void get().ensureLocalPlayerReady(false);
+        } else {
+          void get().refreshQueueItems(activePlayerId);
+        }
       }
       void get().refreshProviders();
     } catch (err) {
@@ -465,17 +500,33 @@ export const useStore = create<TuneMAState>((set, get) => ({
   },
 
   playMedia: async (media, option = "replace", radioMode = false, fallbackNext) => {
-    const targetId = get().activePlayerId;
+    let targetId = get().activePlayerId;
+    const localId = get().sendspin.clientId;
+    if (!targetId && localId) {
+      targetId = localId;
+      try {
+        localStorage.setItem(ACTIVE_PLAYER_KEY, localId);
+      } catch {
+        // Ignore storage errors
+      }
+      set({ activePlayerId: localId });
+    }
     if (!targetId) {
       get().setSpeakerPickerOpen(true);
-      get().toast("Choose a speaker or enable This Device first", "info");
+      get().toast("Choose a speaker first", "info");
       return;
     }
 
-    // If the selected player is our local browser player and not yet unlocked, unlock now!
-    const sendspin = get().sendspin;
-    if (sendspin.clientId && targetId === sendspin.clientId && !sendspin.connected) {
-      await localSendspin.enableFromUserGesture();
+    // Auto-connect & unlock browser audio synchronously inside the click gesture
+    if (localId && targetId === localId) {
+      const ready = await get().ensureLocalPlayerReady(true);
+      if (!ready) {
+        get().toast(
+          localSendspin.getStatus().error || "Could not start browser audio playback",
+          "error"
+        );
+        return;
+      }
     }
 
     const isDirectPlay = option === "play" || option === "replace";
@@ -566,6 +617,16 @@ export const useStore = create<TuneMAState>((set, get) => ({
   togglePlayPause: async (playerId) => {
     const id = playerId ?? get().activePlayerId;
     if (!id) return;
+    if (get().sendspin.clientId && id === get().sendspin.clientId) {
+      const ready = await get().ensureLocalPlayerReady(true);
+      if (!ready) {
+        get().toast(
+          localSendspin.getStatus().error || "Could not start browser audio playback",
+          "error"
+        );
+        return;
+      }
+    }
     try {
       await maClient.send("players/cmd/play_pause", { player_id: id });
     } catch (err) {
@@ -576,6 +637,10 @@ export const useStore = create<TuneMAState>((set, get) => ({
   nextTrack: async (playerId) => {
     const id = playerId ?? get().activePlayerId;
     if (!id) return;
+    if (get().sendspin.clientId && id === get().sendspin.clientId) {
+      const ready = await get().ensureLocalPlayerReady(true);
+      if (!ready) return;
+    }
     try {
       await maClient.send("players/cmd/next", { player_id: id });
     } catch (err) {
@@ -586,6 +651,10 @@ export const useStore = create<TuneMAState>((set, get) => ({
   previousTrack: async (playerId) => {
     const id = playerId ?? get().activePlayerId;
     if (!id) return;
+    if (get().sendspin.clientId && id === get().sendspin.clientId) {
+      const ready = await get().ensureLocalPlayerReady(true);
+      if (!ready) return;
+    }
     try {
       await maClient.send("players/cmd/previous", { player_id: id });
     } catch (err) {
@@ -693,6 +762,19 @@ export const useStore = create<TuneMAState>((set, get) => ({
 
   transferQueue: async (sourceQueueId, targetQueueId) => {
     if (sourceQueueId === targetQueueId) return;
+    const isTargetLocal = Boolean(
+      get().sendspin.clientId && targetQueueId === get().sendspin.clientId
+    );
+    if (isTargetLocal) {
+      const ready = await get().ensureLocalPlayerReady(true);
+      if (!ready) {
+        get().toast(
+          localSendspin.getStatus().error || "Could not connect browser audio",
+          "error"
+        );
+        return;
+      }
+    }
     try {
       await maClient.send("player_queues/transfer", {
         source_queue_id: sourceQueueId,
@@ -700,11 +782,12 @@ export const useStore = create<TuneMAState>((set, get) => ({
         auto_play: true,
       });
       get().selectPlayer(targetQueueId);
-      const targetName =
-        get().players[targetQueueId]?.display_name ||
-        get().players[targetQueueId]?.name ||
-        "speaker";
-      get().toast(`Transferred playback to ${targetName}`, "success");
+      const targetName = isTargetLocal
+        ? "This browser"
+        : get().players[targetQueueId]?.display_name ||
+          get().players[targetQueueId]?.name ||
+          "speaker";
+      get().toast(`Moved playback to ${targetName}`, "success");
     } catch (err) {
       get().toast(
         `Transfer failed: ${err instanceof Error ? err.message : String(err)}`,
@@ -714,6 +797,10 @@ export const useStore = create<TuneMAState>((set, get) => ({
   },
 
   playQueueIndex: async (queueId, indexOrItemId) => {
+    if (get().sendspin.clientId && queueId === get().sendspin.clientId) {
+      const ready = await get().ensureLocalPlayerReady(true);
+      if (!ready) return;
+    }
     try {
       await maClient.send("player_queues/play_index", {
         queue_id: queueId,
@@ -746,61 +833,72 @@ export const useStore = create<TuneMAState>((set, get) => ({
     }
   },
 
-  enableLocalPlayerAndSelect: async () => {
-    const clientId = await localSendspin.enableFromUserGesture();
-    if (!clientId) {
-      get().toast(
-        localSendspin.getStatus().error || "Could not start browser audio player",
-        "error"
-      );
-      return;
+  ensureLocalPlayerReady: (fromUserGesture = true) => {
+    // Must invoke enableFromUserGesture synchronously before any await when triggered by click/tap
+    const connectPromise = fromUserGesture
+      ? localSendspin.enableFromUserGesture()
+      : localSendspin.connectInBackground();
+
+    const status = localSendspin.getStatus();
+    if (status.connected && status.clientId && get().players[status.clientId]?.available) {
+      return Promise.resolve(true);
     }
 
-    // Wait for Music Assistant to register the browser player (via WS event or players/get)
-    const deadline = Date.now() + 6000;
-    while (Date.now() < deadline) {
-      const existing = get().players[clientId];
-      if (existing && existing.available) {
-        get().selectPlayer(clientId);
-        get().toast("Playing on this browser", "success");
-        return;
-      }
+    if (localReadyWait) {
+      return localReadyWait;
+    }
+
+    localReadyWait = (async () => {
       try {
-        const fetched = await maClient.send<Player>("players/get", { player_id: clientId });
-        if (fetched?.player_id && fetched.available) {
-          set((st) => ({ players: { ...st.players, [fetched.player_id]: fetched } }));
-          get().selectPlayer(clientId);
-          get().toast("Playing on this browser", "success");
-          return;
+        const clientId = await connectPromise;
+        if (!clientId) return false;
+
+        // Wait for Music Assistant to mark the browser player available (WS event or players/get)
+        const deadline = Date.now() + 6000;
+        while (Date.now() < deadline) {
+          const existing = get().players[clientId];
+          if (existing && existing.available) {
+            if (get().activePlayerId === clientId) {
+              void get().refreshQueueItems(clientId);
+            }
+            return true;
+          }
+          try {
+            const fetched = await maClient.send<Player>("players/get", { player_id: clientId });
+            if (fetched?.player_id && fetched.available) {
+              set((st) => ({ players: { ...st.players, [fetched.player_id]: fetched } }));
+              if (get().activePlayerId === clientId) {
+                void get().refreshQueueItems(clientId);
+              }
+              return true;
+            }
+          } catch {
+            // Player not registered yet — keep waiting
+          }
+          await new Promise((r) => setTimeout(r, 150));
         }
-      } catch {
-        // Player not registered yet — keep waiting
-      }
-      await new Promise((r) => setTimeout(r, 300));
-    }
 
-    await get().refreshCoreState();
-    if (get().players[clientId]) {
-      get().selectPlayer(clientId);
-      get().toast("Playing on this browser", "success");
-    } else {
-      get().toast("Browser audio connected, waiting for Music Assistant player", "info");
-    }
-  },
+        try {
+          const playersList = await maClient.send<Player[]>("players/all");
+          if (Array.isArray(playersList)) {
+            const players: Record<string, Player> = {};
+            for (const p of playersList) players[p.player_id] = p;
+            set({ players });
+          }
+        } catch {
+          // Ignore fallback list error
+        }
 
-  disableLocalPlayer: () => {
-    const localId = get().sendspin.clientId;
-    localSendspin.disable();
-    if (localId && get().activePlayerId === localId) {
-      const fallback = pickInitialPlayer(
-        Object.values(get().players).filter((p) => p.player_id !== localId),
-        null
-      );
-      if (fallback) {
-        get().selectPlayer(fallback);
-      } else {
-        set({ activePlayerId: null });
+        const ready = Boolean(get().players[clientId]?.available);
+        if (ready && get().activePlayerId === clientId) {
+          void get().refreshQueueItems(clientId);
+        }
+        return ready;
+      } finally {
+        localReadyWait = null;
       }
-    }
+    })();
+
+    return localReadyWait;
   },
 }));

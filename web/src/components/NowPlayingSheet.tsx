@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronDown,
   Heart,
+  Laptop,
   ListMusic,
   Mic2,
   Music,
@@ -22,6 +23,7 @@ import type { MediaItem } from "../api/types";
 import { useStore } from "../store/useStore";
 import {
   computeElapsed,
+  formatPlayerLabel,
   formatTime,
   paletteGradient,
   parseLrc,
@@ -55,6 +57,7 @@ export const NowPlayingSheet: React.FC = () => {
   const playMedia = useStore((s) => s.playMedia);
   const lyricsCache = useStore((s) => s.lyricsCache);
   const loadLyrics = useStore((s) => s.loadLyrics);
+  const sendspin = useStore((s) => s.sendspin);
 
   const [nowSec, setNowSec] = useState(() => Date.now() / 1000);
   const [related, setRelated] = useState<MediaItem[]>([]);
@@ -65,6 +68,8 @@ export const NowPlayingSheet: React.FC = () => {
   const queue = activePlayerId ? queues[activePlayerId] : null;
   const items = activePlayerId ? queueItemsMap[activePlayerId] || [] : [];
   const isPlaying = (queue?.state || player?.playback_state) === "playing";
+  const isLocal = Boolean(sendspin.clientId && activePlayerId === sendspin.clientId);
+  const speakerLabel = formatPlayerLabel(player, isLocal);
   const currentTrack = queue?.current_item?.media_item;
   const currentUri = currentTrack?.uri || player?.current_media?.uri || null;
 
@@ -162,12 +167,16 @@ export const NowPlayingSheet: React.FC = () => {
         <button
           type="button"
           onClick={() => setSpeakerPickerOpen(true)}
-          className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.08] px-4 py-1.5 text-sm font-medium text-white backdrop-blur-md hover:bg-white/15"
+          className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.08] px-4 py-1.5 text-sm font-medium text-white backdrop-blur-md hover:bg-white/15 lg:hidden"
         >
-          {isPlaying ? <EqBars className="h-3" /> : <Speaker className="h-4 w-4" />}
-          <span className="max-w-[190px] truncate">
-            {player ? player.display_name || player.name : "Select speaker"}
-          </span>
+          {isPlaying ? (
+            <EqBars className="h-3" />
+          ) : isLocal ? (
+            <Laptop className="h-4 w-4" />
+          ) : (
+            <Speaker className="h-4 w-4" />
+          )}
+          <span className="max-w-[190px] truncate">{speakerLabel}</span>
         </button>
 
         <div className="w-10" />

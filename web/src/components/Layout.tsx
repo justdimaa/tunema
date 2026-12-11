@@ -10,7 +10,6 @@ import {
   Play,
   Search,
   Settings2,
-  Speaker,
   X,
 } from "lucide-react";
 import { maClient } from "../api/maClient";
@@ -30,7 +29,6 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const navigate = useStore((s) => s.navigate);
   const searchQuery = useStore((s) => s.searchQuery);
   const setSearchQuery = useStore((s) => s.setSearchQuery);
-  const setSpeakerPickerOpen = useStore((s) => s.setSpeakerPickerOpen);
   const haNarrow = useStore((s) => s.haNarrow);
   const toasts = useStore((s) => s.toasts);
   const dismissToast = useStore((s) => s.dismissToast);
@@ -274,32 +272,15 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
               </div>
             </div>
 
-            {/* Right quick actions */}
-            <div className="flex items-center gap-1.5">
+            {/* Mobile search quick action (speaker selector lives once in PlayerBar) */}
+            <div className="flex items-center gap-1.5 lg:hidden">
               <button
                 type="button"
                 onClick={() => navigate("search")}
-                className="flex h-9 w-9 items-center justify-center rounded-full text-neutral-300 hover:bg-white/10 hover:text-white lg:hidden"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-neutral-300 hover:bg-white/10 hover:text-white"
                 aria-label="Search"
               >
                 <Search className="h-5 w-5" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setSpeakerPickerOpen(true)}
-                className="flex h-9 w-9 items-center justify-center rounded-full text-neutral-300 hover:bg-white/10 hover:text-white lg:hidden"
-                aria-label="Speakers"
-              >
-                <Speaker className="h-5 w-5" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setSpeakerPickerOpen(true)}
-                className="hidden h-9 items-center gap-2 rounded-full border border-white/12 bg-white/[0.06] px-4 text-sm font-medium text-neutral-100 transition hover:border-white/25 hover:bg-white/12 hover:text-white lg:inline-flex"
-              >
-                <Speaker className="h-4 w-4" /> Speakers
               </button>
             </div>
           </header>

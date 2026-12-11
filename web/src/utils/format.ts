@@ -94,6 +94,21 @@ export function parseLrc(lrc: string | null | undefined): LrcLine[] {
   return lines.sort((a, b) => a.time - b.time);
 }
 
+export function formatPlayerLabel(
+  player: Player | null | undefined,
+  isLocal = false
+): string {
+  if (isLocal) {
+    const custom = (player?.display_name || player?.name || "").trim();
+    if (custom && !custom.startsWith("TuneMA (")) {
+      return custom;
+    }
+    return "This browser";
+  }
+  if (!player) return "Select speaker";
+  return player.display_name || player.name;
+}
+
 export function playerCapabilities(player: Player | null | undefined, queue?: PlayerQueue | null) {
   const feats = new Set(player?.supported_features || []);
   const src = player?.source_list?.find((s) => s.id === player.active_source) || player?.source_list?.[0];

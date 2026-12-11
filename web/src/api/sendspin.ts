@@ -12,6 +12,7 @@ export interface LocalSendspinStatus {
   connected: boolean;
   isPlaying: boolean;
   clientId: string | null;
+  deviceName: string;
   codec: string | null;
   volume: number;
   muted: boolean;
@@ -21,7 +22,8 @@ export interface LocalSendspinStatus {
 
 type StatusListener = (status: LocalSendspinStatus) => void;
 
-function buildClientName(): string {
+function buildDeviceName(): string {
+  if (typeof navigator === "undefined") return "Browser";
   const ua = navigator.userAgent;
   const browser = ua.includes("Edg/")
     ? "Edge"
@@ -41,12 +43,24 @@ function buildClientName(): string {
           : ua.includes("Android")
             ? "Android"
             : "Linux";
-  return `TuneMA (${browser} on ${os})`;
+  return `${browser} on ${os}`;
+}
+
+function buildClientName(): string {
+  return `TuneMA (${buildDeviceName()})`;
 }
 
 function getSafeStorage(): Storage | null {
   try {
-    return window.localStorage;
+    return typeof window !== "undefined" ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+function loadStableClientId(): string | null {
+  try {
+    return loadSendspinClientIdentity(getSafeStorage()).clientId;
   } catch {
     return null;
   }
@@ -117,13 +131,18 @@ function openAuthenticatedSendspinSocket(
 class LocalSendspinManager {
   private player: SendspinPlayer | null = null;
   private usesAdoptedSocket = false;
+  private connectPromise: Promise<string | null> | null = null;
+  private audioUnlocked = false;
+  private passiveUnlockAttached = false;
+  private unloadAttached = false;
   private listeners = new Set<StatusListener>();
   private status: LocalSendspinStatus = {
     enabled: false,
     connecting: false,
     connected: false,
     isPlaying: false,
-    clientId: null,
+    clientId: loadStableClientId(),
+    deviceName: buildDeviceName(),
     codec: null,
     volume: 80,
     muted: false,
@@ -146,20 +165,61 @@ class LocalSendspinManager {
     for (const l of this.listeners) l(this.status);
   }
 
-  /**
-   * Must be called synchronously from a user click/tap handler so audio unlock
-   * satisfies browser autoplay policies before any await.
-   */
-  enableFromUserGesture(): Promise<string | null> {
-    const storage = getSafeStorage();
-    const identity = loadSendspinClientIdentity(storage);
-    const useServerProxyAuth = Boolean(maClient.bootstrap?.hasServerToken);
+  private attachUnloadCleanup(): void {
+    if (this.unloadAttached || typeof window === "undefined") return;
+    this.unloadAttached = true;
+    window.addEventListener("pagehide", () => {
+      try {
+        this.player?.disconnect("shutdown");
+      } catch {
+        // Ignore teardown errors on tab close
+      }
+    });
+  }
 
-    const commonConfig = {
+  /**
+   * When connected in the background on desktop (saved browser speaker on reload),
+   * unlock Web Audio silently on the very first user click/keypress so both local
+   * playback and remote cast-to-browser play immediately without autoplay blocks.
+   */
+  private attachPassiveDesktopUnlock(): void {
+    if (
+      this.passiveUnlockAttached ||
+      this.audioUnlocked ||
+      this.status.isIOS ||
+      typeof window === "undefined"
+    ) {
+      return;
+    }
+    this.passiveUnlockAttached = true;
+    const onGesture = () => {
+      window.removeEventListener("pointerdown", onGesture, true);
+      window.removeEventListener("keydown", onGesture, true);
+      this.passiveUnlockAttached = false;
+      this.unlockAudioFromGesture();
+    };
+    window.addEventListener("pointerdown", onGesture, true);
+    window.addEventListener("keydown", onGesture, true);
+  }
+
+  unlockAudioFromGesture(): void {
+    if (!this.player) return;
+    void this.player
+      .unlock()
+      .then(() => {
+        this.audioUnlocked = true;
+      })
+      .catch(() => {
+        // Will retry on next explicit playback gesture
+      });
+  }
+
+  private buildCommonConfig(storage: Storage | null) {
+    return {
       clientName: buildClientName(),
       productName: "Web Player",
       manufacturer: "TuneMA",
-      softwareVersion: maClient.bootstrap?.version || "0.1.2",
+      softwareVersion: maClient.bootstrap?.version || "0.1.4",
       codecs: ["opus", "flac"] as Array<"opus" | "flac" | "pcm">,
       requiredLeadTimeMs: 250,
       minBufferMs: 500,
@@ -177,11 +237,68 @@ class LocalSendspinManager {
         });
       },
     };
+  }
+
+  /**
+   * Connect the Sendspin WebSocket silently without initializing AudioContext.
+   * Used on page load when "This browser" is already the user's selected speaker.
+   */
+  connectInBackground(): Promise<string | null> {
+    return this.ensureConnected(false);
+  }
+
+  /**
+   * Must be called synchronously from a user click/tap handler so audio unlock
+   * satisfies browser autoplay policies before any await.
+   */
+  enableFromUserGesture(): Promise<string | null> {
+    return this.ensureConnected(true);
+  }
+
+  private ensureConnected(fromUserGesture: boolean): Promise<string | null> {
+    this.attachUnloadCleanup();
+    const storage = getSafeStorage();
+    const identity = loadSendspinClientIdentity(storage);
+    const useServerProxyAuth = Boolean(maClient.bootstrap?.hasServerToken);
+
+    // Fast path: already connected — just unlock audio synchronously if called from gesture
+    if (this.player?.isConnected) {
+      if (fromUserGesture) {
+        this.unlockAudioFromGesture();
+      }
+      const id = this.player.clientId;
+      if (this.status.clientId !== id || !this.status.connected) {
+        this.update({ enabled: true, connecting: false, connected: true, clientId: id });
+      }
+      return Promise.resolve(id);
+    }
+
+    // Deduplicate concurrent connection attempts, still unlocking synchronously if a gesture arrived
+    if (this.connectPromise) {
+      if (fromUserGesture && this.player) {
+        this.unlockAudioFromGesture();
+      }
+      if (!fromUserGesture) return this.connectPromise;
+      return this.connectPromise.then(async (id) => {
+        if (id && this.player && !this.audioUnlocked) {
+          try {
+            await this.player.unlock();
+            this.audioUnlocked = true;
+          } catch {
+            // Best-effort post-connect unlock
+          }
+        }
+        return id;
+      });
+    }
+
+    const commonConfig = this.buildCommonConfig(storage);
 
     if (useServerProxyAuth) {
       if (this.player && this.usesAdoptedSocket) {
         this.player.destroy("user_request");
         this.player = null;
+        this.audioUnlocked = false;
       }
       if (!this.player) {
         const wsUrl = new URL(maWsUrl("sendspin"));
@@ -198,10 +315,14 @@ class LocalSendspinManager {
       }
 
       const p = this.player;
-      // Call unlock() synchronously before awaiting anything.
-      const unlockPromise = p.unlock();
+      // Call unlock() synchronously before awaiting anything when invoked from a user gesture.
+      const unlockPromise = fromUserGesture
+        ? p.unlock().then(() => {
+            this.audioUnlocked = true;
+          })
+        : Promise.resolve();
 
-      return (async () => {
+      const run = (async () => {
         try {
           this.update({
             enabled: true,
@@ -215,6 +336,9 @@ class LocalSendspinManager {
             void maClient
               .send("sendspin/pair_web_player", { pairing_token: p.pairingToken })
               .catch(() => {});
+          }
+          if (!this.audioUnlocked) {
+            this.attachPassiveDesktopUnlock();
           }
           this.update({
             connecting: false,
@@ -231,29 +355,36 @@ class LocalSendspinManager {
             enabled: false,
             connecting: false,
             connected: false,
-            error: message,
+            error: fromUserGesture ? message : null,
           });
           return null;
+        } finally {
+          this.connectPromise = null;
         }
       })();
+
+      this.connectPromise = run;
+      return run;
     }
 
     // Per-browser auth mode (no HA server token configured, or standalone dev mode):
     // Prime AudioContext synchronously during user gesture, then authenticate /sendspin WS.
     let primeCtx: AudioContext | null = null;
-    try {
-      const Ctx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (Ctx) {
-        primeCtx = new Ctx();
-        void primeCtx.resume();
+    if (fromUserGesture) {
+      try {
+        const Ctx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (Ctx) {
+          primeCtx = new Ctx();
+          void primeCtx.resume();
+        }
+      } catch {
+        // Best-effort gesture priming
       }
-    } catch {
-      // Best-effort gesture priming
     }
 
-    return (async () => {
+    const run = (async () => {
       try {
         this.update({
           enabled: true,
@@ -269,6 +400,7 @@ class LocalSendspinManager {
         );
         if (this.player) {
           this.player.destroy("user_request");
+          this.audioUnlocked = false;
         }
         const p = new SendspinPlayer({
           ...commonConfig,
@@ -276,12 +408,18 @@ class LocalSendspinManager {
         });
         this.player = p;
         this.usesAdoptedSocket = true;
-        await p.unlock();
+        if (fromUserGesture) {
+          await p.unlock();
+          this.audioUnlocked = true;
+        }
         await p.connect();
         if (p.pairingToken) {
           void maClient
             .send("sendspin/pair_web_player", { pairing_token: p.pairingToken })
             .catch(() => {});
+        }
+        if (!this.audioUnlocked) {
+          this.attachPassiveDesktopUnlock();
         }
         this.update({
           connecting: false,
@@ -298,15 +436,19 @@ class LocalSendspinManager {
           enabled: false,
           connecting: false,
           connected: false,
-          error: message,
+          error: fromUserGesture ? message : null,
         });
         return null;
       } finally {
+        this.connectPromise = null;
         if (primeCtx) {
           void primeCtx.close().catch(() => {});
         }
       }
     })();
+
+    this.connectPromise = run;
+    return run;
   }
 
   setCorrectionMode(mode: CorrectionMode): void {
@@ -326,6 +468,8 @@ class LocalSendspinManager {
   }
 
   disable(): void {
+    this.connectPromise = null;
+    this.audioUnlocked = false;
     if (this.player) {
       if (this.usesAdoptedSocket) {
         this.player.destroy("user_request");

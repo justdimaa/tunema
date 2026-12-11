@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { snapImageSize } from "../maClient";
-import { dedupeSimilarTracks, parseLrc, playerCapabilities } from "../../utils/format";
+import { dedupeSimilarTracks, formatPlayerLabel, parseLrc, playerCapabilities } from "../../utils/format";
+import { pickInitialPlayer } from "../../store/useStore";
 import { isEntryVisible } from "../../components/ConfigEntryField";
 import type { ConfigEntry, Player } from "../types";
 
@@ -118,5 +119,78 @@ describe("TuneMA utility logic", () => {
     ];
     const result = dedupeSimilarTracks(seed, candidates);
     expect(result.map((t) => t.uri)).toEqual(["ytmusic://track/q2", "ytmusic://track/q3"]);
+  });
+
+  it("formats local browser player labels concisely while respecting custom names", () => {
+    const mkPlayer = (name: string, displayName?: string): Player => ({
+      player_id: "local-id",
+      provider: "sendspin",
+      type: "player",
+      name,
+      display_name: displayName,
+      available: true,
+      enabled: true,
+      powered: true,
+      playback_state: "idle",
+      supported_features: ["play_media", "volume_set"],
+      volume_level: 80,
+      volume_muted: false,
+      elapsed_time: null,
+      elapsed_time_last_updated: null,
+      group_members: [],
+      can_group_with: [],
+      synced_to: null,
+      active_group: null,
+      active_source: null,
+      current_media: null,
+    });
+
+    expect(formatPlayerLabel(null, true)).toBe("This browser");
+    expect(formatPlayerLabel(mkPlayer("TuneMA (Chrome on Windows)"), true)).toBe("This browser");
+    expect(formatPlayerLabel(mkPlayer("TuneMA (Chrome on Windows)", "Desk PC"), true)).toBe(
+      "Desk PC"
+    );
+    expect(formatPlayerLabel(mkPlayer("Living Room"), false)).toBe("Living Room");
+    expect(formatPlayerLabel(null, false)).toBe("Select speaker");
+  });
+
+  it("preserves a saved local browser speaker even before Sendspin reconnects", () => {
+    const echo: Player = {
+      player_id: "echo-room",
+      provider: "alexa",
+      type: "player",
+      name: "Room Speaker",
+      available: true,
+      enabled: true,
+      powered: true,
+      playback_state: "idle",
+      supported_features: ["play_media"],
+      volume_level: null,
+      volume_muted: null,
+      elapsed_time: null,
+      elapsed_time_last_updated: null,
+      group_members: [],
+      can_group_with: [],
+      synced_to: null,
+      active_group: null,
+      active_source: null,
+      current_media: null,
+    };
+    const offlineBrowser: Player = {
+      ...echo,
+      player_id: "browser-client-1",
+      provider: "sendspin",
+      name: "TuneMA (Chrome on Windows)",
+      available: false,
+    };
+
+    // Reload when browser was previously selected: must keep browser selected even while offline
+    expect(pickInitialPlayer([echo, offlineBrowser], "browser-client-1", "browser-client-1")).toBe(
+      "browser-client-1"
+    );
+    // Fresh user with no room speakers: defaults straight to browser
+    expect(pickInitialPlayer([], "browser-client-1", null)).toBe("browser-client-1");
+    // Fresh user with an available room speaker: selects room speaker until they switch
+    expect(pickInitialPlayer([echo, offlineBrowser], "browser-client-1", null)).toBe("echo-room");
   });
 });

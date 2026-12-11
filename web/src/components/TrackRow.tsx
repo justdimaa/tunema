@@ -116,7 +116,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
                   provider: a.provider,
                 });
               }}
-              className="truncate hover:text-white hover:underline"
+              className="cursor-pointer truncate hover:text-white hover:underline"
             >
               {artists}
             </span>
@@ -135,7 +135,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
                     provider: item.album!.provider,
                   });
                 }}
-                className="hidden truncate hover:text-white hover:underline md:inline"
+                className="hidden cursor-pointer truncate hover:text-white hover:underline md:inline"
               >
                 {item.album.name}
               </span>

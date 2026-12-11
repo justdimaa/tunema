@@ -4,12 +4,10 @@ import {
   Check,
   Eye,
   EyeOff,
-  Headphones,
   Laptop,
   Loader2,
   Pause,
   Play,
-  Power,
   Radio,
   Speaker,
   X,
@@ -17,7 +15,7 @@ import {
 import { maClient, resolveImageUrl } from "../api/maClient";
 import type { Player } from "../api/types";
 import { useStore } from "../store/useStore";
-import { playerCapabilities } from "../utils/format";
+import { formatPlayerLabel, playerCapabilities } from "../utils/format";
 import { VolumeSlider } from "./VolumeSlider";
 
 export const EqBars: React.FC<{ className?: string }> = ({ className = "" }) => (
@@ -38,8 +36,6 @@ export const SpeakerPicker: React.FC = () => {
   const togglePlayPause = useStore((s) => s.togglePlayPause);
   const transferQueue = useStore((s) => s.transferQueue);
   const sendspin = useStore((s) => s.sendspin);
-  const enableLocal = useStore((s) => s.enableLocalPlayerAndSelect);
-  const disableLocal = useStore((s) => s.disableLocalPlayer);
   const toast = useStore((s) => s.toast);
 
   const [showHidden, setShowHidden] = useState(false);
@@ -106,6 +102,10 @@ export const SpeakerPicker: React.FC = () => {
         .filter((m): m is Player => Boolean(m && m.available && m.enabled))
     : [];
 
+  const localId = sendspin.clientId;
+  const localSelected = Boolean(localId && activePlayerId === localId);
+  const localConnected = Boolean(localPlayer && sendspin.connected && localPlayer.available);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm lg:items-end lg:justify-end lg:bg-black/35 lg:p-4 lg:pb-24"
@@ -138,71 +138,103 @@ export const SpeakerPicker: React.FC = () => {
 
         {/* Content */}
         <div className="flex-1 space-y-5 overflow-y-auto p-4 pb-safe">
-          {/* This Device (Browser Audio) */}
-          <div className="space-y-2.5">
-            <div className="px-1 text-sm font-medium text-neutral-400">This device</div>
+          {/* This Device (Browser Audio — always directly selectable, auto-connects on select or play) */}
+          {localId && (
+            <div className="space-y-2.5">
+              <div className="px-1 text-sm font-medium text-neutral-400">This device</div>
 
-            {localPlayer && sendspin.connected ? (
-              <SpeakerRow
-                player={localPlayer}
-                selected={activePlayerId === localPlayer.player_id}
-                canTransferHere={
-                  hasTransferableQueue && activePlayerId !== localPlayer.player_id
-                }
-                isLocal
-                onSelect={() => {
-                  selectPlayer(localPlayer.player_id);
-                  setOpen(false);
-                }}
-                onTogglePlay={() => void togglePlayPause(localPlayer.player_id)}
-                onTransfer={() => {
-                  if (activePlayerId) {
-                    void transferQueue(activePlayerId, localPlayer.player_id);
-                    setOpen(false);
+              {localConnected && localPlayer ? (
+                <SpeakerRow
+                  player={localPlayer}
+                  selected={localSelected}
+                  canTransferHere={hasTransferableQueue && !localSelected}
+                  isLocal
+                  localFallbackSubtitle={
+                    sendspin.isIOS ? "Plays while this tab stays open" : sendspin.deviceName
                   }
-                }}
-                onDisableLocal={disableLocal}
-              />
-            ) : (
-              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.04] p-4">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white">
-                      <Laptop className="h-5 w-5" />
+                  onSelect={() => {
+                    selectPlayer(localId);
+                    setOpen(false);
+                  }}
+                  onTogglePlay={() => void togglePlayPause(localId)}
+                  onTransfer={() => {
+                    if (activePlayerId) {
+                      void transferQueue(activePlayerId, localId);
+                      setOpen(false);
+                    }
+                  }}
+                />
+              ) : (
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => {
+                    selectPlayer(localId);
+                    setOpen(false);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      selectPlayer(localId);
+                      setOpen(false);
+                    }
+                  }}
+                  className={`cursor-pointer rounded-2xl border p-3.5 transition ${
+                    localSelected
+                      ? "border-white/30 bg-white/[0.11]"
+                      : "border-white/[0.08] bg-white/[0.04] hover:border-white/18 hover:bg-white/[0.07]"
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/10 text-neutral-200">
+                      {sendspin.connecting ? (
+                        <Loader2 className="h-5 w-5 animate-spin" />
+                      ) : (
+                        <Laptop className="h-5 w-5" />
+                      )}
                     </div>
-                    <div className="min-w-0">
-                      <div className="text-[15px] font-medium text-white">
-                        Play on this browser
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-[15px] font-medium text-white">
+                          {formatPlayerLabel(localPlayer, true)}
+                        </span>
+                        {localSelected && <Check className="h-4 w-4 shrink-0 text-white" />}
                       </div>
-                      <div className="mt-0.5 text-sm text-neutral-400">
-                        {sendspin.isIOS
-                          ? "Plays while this tab stays open"
-                          : "Listen through this device"}
+                      <div className="mt-0.5 truncate text-sm text-neutral-400">
+                        {sendspin.connecting
+                          ? "Connecting…"
+                          : sendspin.isIOS
+                            ? "Plays while this tab stays open"
+                            : sendspin.deviceName}
                       </div>
                     </div>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={sendspin.connecting}
-                    onClick={() => void enableLocal()}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-medium text-black transition hover:bg-neutral-200 active:scale-95 disabled:opacity-60"
-                  >
-                    {sendspin.connecting ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        Connecting
-                      </>
-                    ) : (
-                      "Enable"
+
+                    {hasTransferableQueue && !localSelected && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (activePlayerId) {
+                            void transferQueue(activePlayerId, localId);
+                            setOpen(false);
+                          }
+                        }}
+                        className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-white/10 px-3 text-sm font-medium text-white transition hover:bg-white hover:text-black"
+                        title="Move current queue here"
+                      >
+                        <ArrowRightLeft className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Move</span>
+                      </button>
                     )}
-                  </button>
+                  </div>
+                  {sendspin.error && (
+                    <p className="mt-2.5 text-sm text-red-400">{sendspin.error}</p>
+                  )}
                 </div>
-                {sendspin.error && (
-                  <p className="mt-2.5 text-sm text-red-400">{sendspin.error}</p>
-                )}
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          )}
 
           {/* Room Speakers */}
           <div className="space-y-2.5">
@@ -254,7 +286,11 @@ export const SpeakerPicker: React.FC = () => {
             <div className="rounded-2xl border border-white/[0.08] bg-white/[0.04] p-4">
               <div className="mb-2.5 flex items-center gap-2 text-sm font-medium text-neutral-300">
                 <Radio className="h-4 w-4" />
-                Group with {activePlayer.display_name || activePlayer.name}
+                Group with{" "}
+                {formatPlayerLabel(
+                  activePlayer,
+                  Boolean(localId && activePlayer.player_id === localId)
+                )}
               </div>
               <div className="flex flex-wrap gap-2">
                 {groupableMembers.map((member) => {
@@ -289,10 +325,10 @@ interface SpeakerRowProps {
   selected: boolean;
   canTransferHere: boolean;
   isLocal?: boolean;
+  localFallbackSubtitle?: string;
   onSelect: () => void;
   onTogglePlay: () => void;
   onTransfer: () => void;
-  onDisableLocal?: () => void;
 }
 
 const SpeakerRow: React.FC<SpeakerRowProps> = ({
@@ -300,10 +336,10 @@ const SpeakerRow: React.FC<SpeakerRowProps> = ({
   selected,
   canTransferHere,
   isLocal = false,
+  localFallbackSubtitle,
   onSelect,
   onTogglePlay,
   onTransfer,
-  onDisableLocal,
 }) => {
   const art = resolveImageUrl(player.current_media?.image_url, 128);
   const playing = player.playback_state === "playing";
@@ -311,7 +347,15 @@ const SpeakerRow: React.FC<SpeakerRowProps> = ({
 
   return (
     <div
+      role="button"
+      tabIndex={0}
       onClick={onSelect}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onSelect();
+        }
+      }}
       className={`cursor-pointer rounded-2xl border p-3.5 transition ${
         selected
           ? "border-white/30 bg-white/[0.11]"
@@ -325,7 +369,7 @@ const SpeakerRow: React.FC<SpeakerRowProps> = ({
             <img src={art} alt="" className="h-full w-full object-cover" loading="lazy" />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-neutral-300">
-              {isLocal ? <Headphones className="h-5 w-5" /> : <Speaker className="h-5 w-5" />}
+              {isLocal ? <Laptop className="h-5 w-5" /> : <Speaker className="h-5 w-5" />}
             </div>
           )}
           {playing && (
@@ -339,7 +383,7 @@ const SpeakerRow: React.FC<SpeakerRowProps> = ({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <span className="truncate text-[15px] font-medium text-white">
-              {player.display_name || player.name}
+              {formatPlayerLabel(player, isLocal)}
             </span>
             {selected && <Check className="h-4 w-4 shrink-0 text-white" />}
           </div>
@@ -348,9 +392,11 @@ const SpeakerRow: React.FC<SpeakerRowProps> = ({
               ? `${player.current_media.title}${
                   player.current_media.artist ? ` · ${player.current_media.artist}` : ""
                 }`
-              : player.available
-                ? "Idle"
-                : "Offline"}
+              : isLocal && localFallbackSubtitle
+                ? localFallbackSubtitle
+                : player.available
+                  ? "Idle"
+                  : "Offline"}
           </div>
         </div>
 
@@ -364,24 +410,10 @@ const SpeakerRow: React.FC<SpeakerRowProps> = ({
                 onTransfer();
               }}
               className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/10 px-3 text-sm font-medium text-white transition hover:bg-white hover:text-black"
-              title="Transfer current queue here"
+              title="Move current queue here"
             >
               <ArrowRightLeft className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Move</span>
-            </button>
-          )}
-          {isLocal && onDisableLocal && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onDisableLocal();
-              }}
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-neutral-300 transition hover:bg-white/20 hover:text-white"
-              title="Disconnect browser audio"
-              aria-label="Disconnect browser audio"
-            >
-              <Power className="h-4 w-4" />
             </button>
           )}
           {player.available && (

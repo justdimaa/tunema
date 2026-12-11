@@ -4,6 +4,7 @@ import {
   ChevronUp,
   Heart,
   Laptop,
+  Loader2,
   Music,
   Pause,
   Play,
@@ -16,7 +17,7 @@ import {
 } from "lucide-react";
 import { resolveImageUrl } from "../api/maClient";
 import { useStore } from "../store/useStore";
-import { computeElapsed, formatTime, playerCapabilities } from "../utils/format";
+import { computeElapsed, formatPlayerLabel, formatTime, playerCapabilities } from "../utils/format";
 import { EqBars } from "./SpeakerPicker";
 import { VolumeSlider } from "./VolumeSlider";
 
@@ -49,13 +50,17 @@ export const PlayerBar: React.FC = () => {
     return () => clearInterval(id);
   }, [isPlaying]);
 
+  const isLocal = Boolean(sendspin.clientId && activePlayerId === sendspin.clientId);
+  const hasPlayableTarget = Boolean(player || isLocal);
+  const speakerLabel = formatPlayerLabel(player, isLocal);
+
   const currentItem = queue?.current_item?.media_item;
   const title =
     player?.current_media?.title || queue?.current_item?.name || "Nothing playing";
   const artist =
     player?.current_media?.artist ||
     currentItem?.artists?.map((a) => a.name).join(", ") ||
-    (player ? player.display_name || player.name : "Select a track or speaker");
+    (hasPlayableTarget ? "Select a track to play" : "Select a track or speaker");
   const art =
     resolveImageUrl(player?.current_media?.image_url, 128) ||
     resolveImageUrl(queue?.current_item?.image, 128) ||
@@ -66,7 +71,6 @@ export const PlayerBar: React.FC = () => {
   const elapsed = seekPreview ?? computeElapsed(player, queue, nowSec);
   const progressPct = duration > 0 ? Math.min(100, (elapsed / duration) * 100) : 0;
   const caps = playerCapabilities(player, queue);
-  const isLocal = Boolean(sendspin.clientId && activePlayerId === sendspin.clientId);
 
   const handleSeekClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!caps.canSeek || duration <= 0) return;
@@ -76,8 +80,6 @@ export const PlayerBar: React.FC = () => {
     setSeekPreview(target);
     void seekTo(target).finally(() => setSeekPreview(null));
   };
-
-  const speakerLabel = player ? player.display_name || player.name : "Select speaker";
 
   return (
     <>
@@ -110,7 +112,7 @@ export const PlayerBar: React.FC = () => {
             <button
               type="button"
               onClick={() => void previousTrack()}
-              disabled={!player}
+              disabled={!hasPlayableTarget}
               className="flex h-9 w-9 items-center justify-center rounded-full text-neutral-200 transition hover:bg-white/10 disabled:opacity-35"
               aria-label="Previous"
             >
@@ -119,7 +121,7 @@ export const PlayerBar: React.FC = () => {
             <button
               type="button"
               onClick={() => void togglePlayPause()}
-              disabled={!player}
+              disabled={!hasPlayableTarget}
               className="flex h-11 w-11 items-center justify-center rounded-full text-white transition hover:bg-white/10 active:scale-95 disabled:opacity-35"
               aria-label={isPlaying ? "Pause" : "Play"}
             >
@@ -132,7 +134,7 @@ export const PlayerBar: React.FC = () => {
             <button
               type="button"
               onClick={() => void nextTrack()}
-              disabled={!player}
+              disabled={!hasPlayableTarget}
               className="flex h-9 w-9 items-center justify-center rounded-full text-neutral-200 transition hover:bg-white/10 disabled:opacity-35"
               aria-label="Next"
             >
@@ -222,11 +224,13 @@ export const PlayerBar: React.FC = () => {
             <button
               type="button"
               onClick={() => setSpeakerPickerOpen(true)}
-              className="ml-1 inline-flex max-w-[185px] items-center gap-2 rounded-full border border-white/12 bg-white/[0.07] px-3.5 py-1.5 text-sm font-medium text-white transition hover:border-white/25 hover:bg-white/[0.14]"
+              className="ml-1 inline-flex max-w-[200px] items-center gap-2 rounded-full border border-white/12 bg-white/[0.07] px-3.5 py-1.5 text-sm font-medium text-white transition hover:border-white/25 hover:bg-white/[0.14]"
               title="Switch speaker"
             >
               {isPlaying ? (
                 <EqBars className="h-3" />
+              ) : isLocal && sendspin.connecting && !sendspin.connected ? (
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin text-neutral-300" />
               ) : isLocal ? (
                 <Laptop className="h-4 w-4 shrink-0 text-neutral-300" />
               ) : (
@@ -256,7 +260,7 @@ export const PlayerBar: React.FC = () => {
       <div className="relative z-20 mx-2 mb-1.5 overflow-hidden rounded-2xl border border-white/10 bg-[#1a1a1a]/95 shadow-2xl backdrop-blur-xl lg:hidden">
         <div
           onClick={() => setNowPlayingOpen(true)}
-          className="flex items-center gap-3 px-3 py-2"
+          className="flex cursor-pointer items-center gap-3 px-3 py-2"
         >
           <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-[#262626]">
             {art ? (
@@ -271,7 +275,7 @@ export const PlayerBar: React.FC = () => {
             <div className="truncate text-[15px] font-medium text-white">{title}</div>
             <div className="flex items-center gap-1.5 truncate text-sm text-neutral-400">
               <span className="truncate">{artist}</span>
-              {player && (
+              {hasPlayableTarget && artist !== speakerLabel && (
                 <>
                   <span className="text-neutral-600">·</span>
                   <span className="shrink-0 text-neutral-300">{speakerLabel}</span>
@@ -289,7 +293,7 @@ export const PlayerBar: React.FC = () => {
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-neutral-300 active:bg-white/10"
             aria-label="Switch speaker"
           >
-            <Speaker className="h-4 w-4" />
+            {isLocal ? <Laptop className="h-4 w-4" /> : <Speaker className="h-4 w-4" />}
           </button>
 
           <button
@@ -298,7 +302,7 @@ export const PlayerBar: React.FC = () => {
               e.stopPropagation();
               void togglePlayPause();
             }}
-            disabled={!player}
+            disabled={!hasPlayableTarget}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-black active:scale-95 disabled:opacity-40"
             aria-label={isPlaying ? "Pause" : "Play"}
           >
