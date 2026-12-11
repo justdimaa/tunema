@@ -185,6 +185,23 @@ def _ma_ws_url(ma_http_url: str, ws_path: str) -> str:
     return f"{scheme}://{parsed.netloc}{base_path}{ws_path}"
 
 
+async def _authenticate_sendspin_upstream(
+    upstream_ws: Any, ma_token: str, client_id: str = ""
+) -> bool:
+    """Perform Music Assistant's /sendspin proxy first-frame auth handshake."""
+    await upstream_ws.send_str(
+        json.dumps({"type": "auth", "token": ma_token, "client_id": client_id})
+    )
+    msg = await asyncio.wait_for(upstream_ws.receive(), timeout=10.0)
+    if msg.type != WSMsgType.TEXT:
+        return False
+    try:
+        parsed = json.loads(msg.data)
+    except ValueError:
+        return False
+    return isinstance(parsed, dict) and parsed.get("type") == "auth_ok"
+
+
 class TuneMABootstrapAuthView(HomeAssistantView):
     """Exchange a single-use HA WS bootstrap code for an HttpOnly session cookie."""
 
@@ -315,7 +332,10 @@ class TuneMAWebSocketProxyView(HomeAssistantView):
             return web.Response(status=401, text="Unauthorized")
 
         upstream_url = _ma_ws_url(runtime.ma_url, f"/{ws_endpoint}")
-        if request.query_string:
+        sendspin_client_id = ""
+        if ws_endpoint == "sendspin":
+            sendspin_client_id = request.query.get("client_id", "")
+        elif request.query_string:
             upstream_url = f"{upstream_url}?{request.query_string}"
 
         client_ws = web.WebSocketResponse(
@@ -326,18 +346,25 @@ class TuneMAWebSocketProxyView(HomeAssistantView):
         await client_ws.prepare(request)
 
         session = async_get_clientsession(self._hass)
-        upstream_headers: dict[str, str] = {}
-        if runtime.ma_token and ws_endpoint == "sendspin":
-            upstream_headers["Authorization"] = f"Bearer {runtime.ma_token}"
 
         try:
             async with session.ws_connect(
                 upstream_url,
-                headers=upstream_headers,
                 autoping=True,
                 heartbeat=25.0,
                 max_msg_size=16 * 1024 * 1024,
             ) as upstream_ws:
+                if ws_endpoint == "sendspin" and runtime.ma_token:
+                    ok = await _authenticate_sendspin_upstream(
+                        upstream_ws, runtime.ma_token, sendspin_client_id
+                    )
+                    if not ok:
+                        _LOGGER.warning("TuneMA Sendspin upstream authentication rejected")
+                        if not client_ws.closed:
+                            await client_ws.close(
+                                code=4001, message=b"Sendspin authentication failed"
+                            )
+                        return client_ws
 
                 async def client_to_upstream() -> None:
                     async for msg in client_ws:

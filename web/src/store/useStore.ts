@@ -139,6 +139,7 @@ interface TuneMAState {
   removeQueueItem: (queueId: string, itemId: string) => Promise<void>;
   clearQueue: (queueId: string) => Promise<void>;
   enableLocalPlayerAndSelect: () => Promise<void>;
+  disableLocalPlayer: () => void;
 }
 
 let initialized = false;
@@ -196,6 +197,10 @@ export const useStore = create<TuneMAState>((set, get) => ({
       if (event === "player_updated" || event === "player_added") {
         const p = data as Player | undefined;
         if (p?.player_id) {
+          if (p.player_id === get().sendspin.clientId) {
+            const grouped = Boolean(p.synced_to || (p.group_members && p.group_members.length > 0));
+            localSendspin.setCorrectionMode(grouped ? "sync" : "quality-local");
+          }
           set((st) => {
             const players = { ...st.players, [p.player_id]: p };
             const activePlayerId =
@@ -650,13 +655,52 @@ export const useStore = create<TuneMAState>((set, get) => ({
       );
       return;
     }
-    // Wait briefly for MA to register the Sendspin player, then refresh & select it
-    setTimeout(async () => {
-      await get().refreshCoreState();
-      if (get().players[clientId]) {
+
+    // Wait for Music Assistant to register the browser player (via WS event or players/get)
+    const deadline = Date.now() + 6000;
+    while (Date.now() < deadline) {
+      const existing = get().players[clientId];
+      if (existing && existing.available) {
         get().selectPlayer(clientId);
-        get().toast("Playing on This Device", "success");
+        get().toast("Playing on this browser", "success");
+        return;
       }
-    }, 650);
+      try {
+        const fetched = await maClient.send<Player>("players/get", { player_id: clientId });
+        if (fetched?.player_id && fetched.available) {
+          set((st) => ({ players: { ...st.players, [fetched.player_id]: fetched } }));
+          get().selectPlayer(clientId);
+          get().toast("Playing on this browser", "success");
+          return;
+        }
+      } catch {
+        // Player not registered yet — keep waiting
+      }
+      await new Promise((r) => setTimeout(r, 300));
+    }
+
+    await get().refreshCoreState();
+    if (get().players[clientId]) {
+      get().selectPlayer(clientId);
+      get().toast("Playing on this browser", "success");
+    } else {
+      get().toast("Browser audio connected, waiting for Music Assistant player", "info");
+    }
+  },
+
+  disableLocalPlayer: () => {
+    const localId = get().sendspin.clientId;
+    localSendspin.disable();
+    if (localId && get().activePlayerId === localId) {
+      const fallback = pickInitialPlayer(
+        Object.values(get().players).filter((p) => p.player_id !== localId),
+        null
+      );
+      if (fallback) {
+        get().selectPlayer(fallback);
+      } else {
+        set({ activePlayerId: null });
+      }
+    }
   },
 }));

@@ -122,6 +122,32 @@ def test_ma_ws_url_conversion():
     assert proxy._ma_ws_url("https://ma.example.com", "/sendspin") == "wss://ma.example.com/sendspin"
 
 
+def test_sendspin_upstream_auth_handshake():
+    import asyncio
+    import json
+
+    proxy = _load_proxy_module()
+
+    class FakeWS:
+        def __init__(self, reply_type, reply_data):
+            self.sent = []
+            self.reply_type = reply_type
+            self.reply_data = reply_data
+
+        async def send_str(self, data):
+            self.sent.append(json.loads(data))
+
+        async def receive(self):
+            return types.SimpleNamespace(type=self.reply_type, data=self.reply_data)
+
+    ok_ws = FakeWS(proxy.WSMsgType.TEXT, '{"type": "auth_ok"}')
+    assert asyncio.run(proxy._authenticate_sendspin_upstream(ok_ws, "secret-tok", "cid-1")) is True
+    assert ok_ws.sent == [{"type": "auth", "token": "secret-tok", "client_id": "cid-1"}]
+
+    bad_ws = FakeWS(proxy.WSMsgType.CLOSE, "")
+    assert asyncio.run(proxy._authenticate_sendspin_upstream(bad_ws, "bad-tok", "cid-1")) is False
+
+
 if __name__ == "__main__":
     import tempfile
 
@@ -130,4 +156,5 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as d:
         test_resolve_static_path_blocks_traversal(Path(d))
     test_ma_ws_url_conversion()
+    test_sendspin_upstream_auth_handshake()
     print("All Python proxy tests passed!")

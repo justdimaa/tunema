@@ -98,14 +98,15 @@ export function playerCapabilities(player: Player | null | undefined, queue?: Pl
   const feats = new Set(player?.supported_features || []);
   const src = player?.source_list?.find((s) => s.id === player.active_source) || player?.source_list?.[0];
   const isAlexa = (player?.provider || "").toLowerCase().startsWith("alexa");
+  const isSendspin = (player?.provider || "").toLowerCase() === "sendspin";
 
   return {
     isAlexa,
-    canPlayPause: src?.can_play_pause ?? true,
-    canNextPrev: src?.can_next_previous ?? true,
-    canSeek: !isAlexa && (src?.can_seek ?? feats.has("seek")),
-    canShuffle: !isAlexa && (src?.can_shuffle ?? Boolean(queue)),
-    canRepeat: !isAlexa && (src?.can_repeat ?? Boolean(queue)),
+    canPlayPause: src?.can_play_pause || Boolean(queue?.current_item) || true,
+    canNextPrev: src?.can_next_previous || Boolean(queue) || true,
+    canSeek: !isAlexa && (Boolean(src?.can_seek) || Boolean(queue?.current_item) || feats.has("seek") || isSendspin),
+    canShuffle: !isAlexa && (Boolean(src?.can_shuffle) || Boolean(queue) || isSendspin),
+    canRepeat: !isAlexa && (Boolean(src?.can_repeat) || Boolean(queue) || isSendspin),
     canVolume: feats.has("volume_set") || player?.volume_control !== "none",
     canMute: feats.has("volume_mute") || player?.mute_control === "native",
     canGroup: (player?.can_group_with?.length ?? 0) > 0,
