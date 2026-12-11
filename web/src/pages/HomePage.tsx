@@ -134,6 +134,7 @@ export const HomePage: React.FC = () => {
   const activePlayer = activePlayerId ? players[activePlayerId] : null;
   const activeUri = activePlayer?.current_media?.uri;
   const activeIsPlaying = activePlayer?.playback_state === "playing";
+  const playMedia = useStore((s) => s.playMedia);
 
   return (
     <div
@@ -233,6 +234,7 @@ export const HomePage: React.FC = () => {
                       item={track}
                       compact
                       isPlaying={activeIsPlaying && activeUri === track.uri}
+                      onPlay={() => void playMedia(track, "replace", false, quickPicks)}
                     />
                   ))}
                 </div>

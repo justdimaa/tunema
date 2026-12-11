@@ -148,7 +148,7 @@ export const SearchPage: React.FC = () => {
                         fallbackItem: topResult,
                       });
                     } else {
-                      void playMedia(topResult);
+                      void playMedia(topResult, "replace", false, results?.tracks);
                     }
                   }}
                   className="cursor-pointer rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.1] to-white/[0.03] p-5 transition hover:border-white/20 hover:bg-white/[0.11]"
@@ -181,7 +181,7 @@ export const SearchPage: React.FC = () => {
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        void playMedia(topResult, "play");
+                        void playMedia(topResult, "replace", false, results?.tracks);
                       }}
                       className="inline-flex items-center gap-1.5 rounded-full bg-white px-5 py-2 text-sm font-medium text-black hover:bg-neutral-200"
                     >
@@ -191,7 +191,7 @@ export const SearchPage: React.FC = () => {
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        void playMedia(topResult, "play", true);
+                        void playMedia(topResult, "replace", true);
                       }}
                       className="inline-flex items-center gap-1.5 rounded-full border border-white/20 px-4 py-2 text-sm font-medium text-white hover:bg-white/10"
                     >
@@ -207,7 +207,12 @@ export const SearchPage: React.FC = () => {
                 <h2 className="text-lg font-bold text-white">Songs</h2>
                 <div className="space-y-0.5">
                   {results!.tracks.slice(0, 6).map((t) => (
-                    <TrackRow key={t.uri} item={t} isPlaying={activeIsPlaying && activeUri === t.uri} />
+                    <TrackRow
+                      key={t.uri}
+                      item={t}
+                      isPlaying={activeIsPlaying && activeUri === t.uri}
+                      onPlay={() => void playMedia(t, "replace", false, results!.tracks)}
+                    />
                   ))}
                 </div>
               </section>

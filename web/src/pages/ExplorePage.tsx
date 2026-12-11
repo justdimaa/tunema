@@ -153,8 +153,12 @@ export const ExplorePage: React.FC = () => {
             <section>
               <h2 className="mb-2 text-xl font-bold text-white">Songs</h2>
               <div className="space-y-0.5">
-                {tracks.map((t) => (
-                  <TrackRow key={t.uri} item={t} />
+                {tracks.map((t, idx) => (
+                  <TrackRow
+                    key={t.uri}
+                    item={t}
+                    onPlay={() => void playMedia(tracks.slice(idx, idx + 100), "replace")}
+                  />
                 ))}
               </div>
             </section>

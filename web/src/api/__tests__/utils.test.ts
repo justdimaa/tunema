@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { snapImageSize } from "../maClient";
-import { parseLrc, playerCapabilities } from "../../utils/format";
+import { dedupeSimilarTracks, parseLrc, playerCapabilities } from "../../utils/format";
 import { isEntryVisible } from "../../components/ConfigEntryField";
 import type { ConfigEntry, Player } from "../types";
 
@@ -70,5 +70,53 @@ describe("TuneMA utility logic", () => {
     expect(snapImageSize(384)).toBe(512);
     expect(snapImageSize(640)).toBe(1024);
     expect(snapImageSize(2048)).toBe(1024);
+  });
+
+  it("deduplicates similar tracks against the seed by URI and title+artist", () => {
+    const mkArtist = (id: string, provider: string, name: string) => ({
+      item_id: id,
+      provider,
+      name,
+      uri: `${provider}://artist/${id}`,
+      media_type: "artist" as const,
+    });
+    const seed = {
+      item_id: "q1",
+      provider: "ytmusic",
+      media_type: "track" as const,
+      uri: "ytmusic://track/q1",
+      name: "Internet Baby",
+      artists: [mkArtist("a1", "ytmusic", "S3RL")],
+    };
+    const candidates = [
+      { ...seed }, // exact same URI
+      { ...seed, item_id: "lib1", provider: "library", uri: "library://track/lib1" }, // same title+artist across providers
+      {
+        item_id: "q2",
+        provider: "ytmusic",
+        media_type: "track" as const,
+        uri: "ytmusic://track/q2",
+        name: "Tripping on Mushrooms",
+        artists: [mkArtist("a1", "ytmusic", "S3RL")],
+      },
+      {
+        item_id: "q2-dup",
+        provider: "library",
+        media_type: "track" as const,
+        uri: "library://track/q2-dup",
+        name: "tripping on mushrooms ",
+        artists: [mkArtist("a1", "library", "s3rl")],
+      },
+      {
+        item_id: "q3",
+        provider: "ytmusic",
+        media_type: "track" as const,
+        uri: "ytmusic://track/q3",
+        name: "Clouds",
+        artists: [mkArtist("a2", "ytmusic", "LaXal")],
+      },
+    ];
+    const result = dedupeSimilarTracks(seed, candidates);
+    expect(result.map((t) => t.uri)).toEqual(["ytmusic://track/q2", "ytmusic://track/q3"]);
   });
 });

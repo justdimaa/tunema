@@ -144,3 +144,34 @@ export function computeElapsed(
   }
   return Math.max(0, base);
 }
+
+function trackIdentityKey(item: MediaItem): string {
+  const title = (item.name || "").trim().toLowerCase();
+  const primaryArtist = (item.artists?.[0]?.name || item.owner || "").trim().toLowerCase();
+  return `${title}::${primaryArtist}`;
+}
+
+/**
+ * Deduplicate similar/fallback tracks against the seed track (by URI and normalized title+artist)
+ * so the clicked track is never queued twice in a row.
+ */
+export function dedupeSimilarTracks(seed: MediaItem, candidates: MediaItem[], limit = 24): MediaItem[] {
+  const seenUris = new Set<string>();
+  const seenKeys = new Set<string>();
+  if (seed.uri) seenUris.add(seed.uri);
+  const seedKey = trackIdentityKey(seed);
+  if (seedKey !== "::") seenKeys.add(seedKey);
+
+  const out: MediaItem[] = [];
+  for (const item of candidates) {
+    if (!item || item.media_type !== "track" || !item.uri) continue;
+    if (seenUris.has(item.uri)) continue;
+    const key = trackIdentityKey(item);
+    if (key !== "::" && seenKeys.has(key)) continue;
+    seenUris.add(item.uri);
+    if (key !== "::") seenKeys.add(key);
+    out.push(item);
+    if (out.length >= limit) break;
+  }
+  return out;
+}

@@ -47,6 +47,7 @@ export const NowPlayingSheet: React.FC = () => {
   const seekTo = useStore((s) => s.seekTo);
   const toggleShuffle = useStore((s) => s.toggleShuffle);
   const cycleRepeat = useStore((s) => s.cycleRepeat);
+  const toggleAutoplay = useStore((s) => s.toggleAutoplay);
   const toggleFavorite = useStore((s) => s.toggleFavorite);
   const playQueueIndex = useStore((s) => s.playQueueIndex);
   const removeQueueItem = useStore((s) => s.removeQueueItem);
@@ -329,19 +330,47 @@ export const NowPlayingSheet: React.FC = () => {
           <div className="flex-1 overflow-y-auto p-3">
             {tab === "upnext" && (
               <div>
-                <div className="mb-2 flex items-center justify-between px-2">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-2">
                   <span className="text-sm text-neutral-400">
                     {items.length} {items.length === 1 ? "track" : "tracks"} in queue
                   </span>
-                  {activePlayerId && items.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => void clearQueue(activePlayerId)}
-                      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm text-neutral-400 hover:bg-white/10 hover:text-white"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" /> Clear
-                    </button>
-                  )}
+                  <div className="flex items-center gap-3">
+                    {activePlayerId && (
+                      <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-neutral-300 select-none">
+                        <span>Autoplay</span>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={Boolean(
+                            queue?.autoplay_enabled ?? queue?.dont_stop_the_music_enabled
+                          )}
+                          onClick={() => void toggleAutoplay()}
+                          className={`relative h-5 w-9 rounded-full transition ${
+                            (queue?.autoplay_enabled ?? queue?.dont_stop_the_music_enabled)
+                              ? "bg-white"
+                              : "bg-white/20"
+                          }`}
+                        >
+                          <span
+                            className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full transition-transform ${
+                              (queue?.autoplay_enabled ?? queue?.dont_stop_the_music_enabled)
+                                ? "translate-x-4 bg-black"
+                                : "translate-x-0 bg-white"
+                            }`}
+                          />
+                        </button>
+                      </label>
+                    )}
+                    {activePlayerId && items.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => void clearQueue(activePlayerId)}
+                        className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm text-neutral-400 hover:bg-white/10 hover:text-white"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> Clear
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {items.length === 0 ? (
@@ -393,9 +422,14 @@ export const NowPlayingSheet: React.FC = () => {
                               {qi.media_item?.artists?.map((a) => a.name).join(", ") || ""}
                             </div>
                           </div>
-                          <span className="text-sm tabular-nums text-neutral-400">
-                            {formatTime(qi.duration)}
-                          </span>
+                          {(() => {
+                            const rowDur = qi.duration || (active ? duration : 0);
+                            return rowDur > 0 ? (
+                              <span className="text-sm tabular-nums text-neutral-400">
+                                {formatTime(rowDur)}
+                              </span>
+                            ) : null;
+                          })()}
                           <button
                             type="button"
                             onClick={(e) => {
@@ -468,7 +502,12 @@ export const NowPlayingSheet: React.FC = () => {
                 ) : related.length > 0 ? (
                   <div className="space-y-0.5">
                     {related.map((item) => (
-                      <TrackRow key={item.uri} item={item} compact />
+                      <TrackRow
+                        key={item.uri}
+                        item={item}
+                        compact
+                        onPlay={() => void playMedia(item, "replace", false, related)}
+                      />
                     ))}
                   </div>
                 ) : (
@@ -479,7 +518,7 @@ export const NowPlayingSheet: React.FC = () => {
                     {currentTrack && (
                       <button
                         type="button"
-                        onClick={() => void playMedia(currentTrack, "play", true)}
+                        onClick={() => void playMedia(currentTrack, "replace", true)}
                         className="rounded-full bg-white px-5 py-2 text-sm font-medium text-black hover:bg-neutral-200"
                       >
                         Start Radio Mix from this track

@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { maClient, type ConnectionState } from "../api/maClient";
 import { localSendspin, type LocalSendspinStatus } from "../api/sendspin";
 import { VolumeController } from "../api/volumeController";
+import { dedupeSimilarTracks } from "../utils/format";
 import type {
   MediaItem,
   Player,
@@ -125,13 +126,19 @@ interface TuneMAState {
   loadLyrics: (track: MediaItem | null | undefined) => Promise<void>;
 
   // Playback commands
-  playMedia: (media: MediaItem | string | Array<MediaItem | string>, option?: QueueOption, radioMode?: boolean) => Promise<void>;
+  playMedia: (
+    media: MediaItem | string | Array<MediaItem | string>,
+    option?: QueueOption,
+    radioMode?: boolean,
+    fallbackNext?: MediaItem[]
+  ) => Promise<void>;
   togglePlayPause: (playerId?: string) => Promise<void>;
   nextTrack: (playerId?: string) => Promise<void>;
   previousTrack: (playerId?: string) => Promise<void>;
   seekTo: (positionSec: number) => Promise<void>;
   toggleShuffle: () => Promise<void>;
   cycleRepeat: () => Promise<void>;
+  toggleAutoplay: () => Promise<void>;
   toggleMute: (playerId: string) => Promise<void>;
   toggleFavorite: (item: MediaItem) => Promise<void>;
   transferQueue: (sourceQueueId: string, targetQueueId: string) => Promise<void>;
@@ -144,6 +151,23 @@ interface TuneMAState {
 
 let initialized = false;
 let toastSeq = 1;
+let playGeneration = 0;
+
+/**
+ * Pass full Track objects (with provider_mappings) directly so Music Assistant
+ * skips slow per-track `get_item_by_uri` HTTP lookups when queuing multiple tracks.
+ */
+function toPlayablePayload(m: MediaItem | string): MediaItem | string {
+  if (typeof m === "string") return m;
+  if (
+    m.media_type === "track" &&
+    Array.isArray(m.provider_mappings) &&
+    m.provider_mappings.length > 0
+  ) {
+    return m;
+  }
+  return m.uri;
+}
 
 export const useStore = create<TuneMAState>((set, get) => ({
   connection: "disconnected",
@@ -440,8 +464,8 @@ export const useStore = create<TuneMAState>((set, get) => ({
     }
   },
 
-  playMedia: async (media, option = "play", radioMode = false) => {
-    let targetId = get().activePlayerId;
+  playMedia: async (media, option = "replace", radioMode = false, fallbackNext) => {
+    const targetId = get().activePlayerId;
     if (!targetId) {
       get().setSpeakerPickerOpen(true);
       get().toast("Choose a speaker or enable This Device first", "info");
@@ -454,23 +478,83 @@ export const useStore = create<TuneMAState>((set, get) => ({
       await localSendspin.enableFromUserGesture();
     }
 
-    const uris = Array.isArray(media)
-      ? media.map((m) => (typeof m === "string" ? m : m.uri))
-      : typeof media === "string"
-        ? media
-        : media.uri;
+    const isDirectPlay = option === "play" || option === "replace";
+    const effectiveOption: QueueOption = isDirectPlay ? "replace" : option;
+
+    // Detect a standalone single track so we can automatically build an Up Next radio queue
+    // (matching YouTube Music behavior so playback continues seamlessly after the song ends).
+    const singleTrack: MediaItem | null =
+      !radioMode && isDirectPlay
+        ? !Array.isArray(media) && typeof media !== "string" && media.media_type === "track"
+          ? media
+          : Array.isArray(media) &&
+              media.length === 1 &&
+              typeof media[0] !== "string" &&
+              media[0].media_type === "track"
+            ? media[0]
+            : null
+        : null;
+
+    const gen = isDirectPlay ? ++playGeneration : playGeneration;
+
+    // Start fetching similar tracks in parallel so playback starts with zero added latency
+    const similarPromise = singleTrack
+      ? maClient
+          .send<MediaItem[]>("music/tracks/similar_tracks", {
+            item_id: singleTrack.item_id,
+            provider_instance_id_or_domain: singleTrack.provider,
+          })
+          .catch(() => [] as MediaItem[])
+      : null;
+
+    const payload = Array.isArray(media)
+      ? media.map(toPlayablePayload)
+      : toPlayablePayload(media);
 
     try {
       await maClient.send("player_queues/play_media", {
         queue_id: targetId,
-        media: uris,
-        option,
+        media: payload,
+        option: effectiveOption,
         radio_mode: radioMode,
       });
       if (option === "next") get().toast("Playing next", "success");
       else if (option === "add") get().toast("Added to queue", "success");
       else if (radioMode) get().toast("Started radio mix", "success");
       void get().refreshQueueItems(targetId);
+
+      // Populate Up Next with similar tracks (or contextual fallback tracks) once replace settles
+      if (singleTrack && similarPromise) {
+        void similarPromise.then(async (similar) => {
+          if (gen !== playGeneration) return;
+          if (get().activePlayerId !== targetId) return;
+          const primary = dedupeSimilarTracks(
+            singleTrack,
+            Array.isArray(similar) ? similar : [],
+            24
+          );
+          const nextTracks =
+            primary.length > 0
+              ? primary
+              : fallbackNext && fallbackNext.length > 0
+                ? dedupeSimilarTracks(singleTrack, fallbackNext, 24)
+                : [];
+          if (nextTracks.length === 0) return;
+          try {
+            await maClient.send("player_queues/play_media", {
+              queue_id: targetId,
+              media: nextTracks.map(toPlayablePayload),
+              option: "add",
+              radio_mode: false,
+            });
+            if (gen === playGeneration) {
+              void get().refreshQueueItems(targetId);
+            }
+          } catch {
+            // Best-effort continuation; current track is already playing
+          }
+        });
+      }
     } catch (err) {
       get().toast(
         `Playback failed: ${err instanceof Error ? err.message : String(err)}`,
@@ -550,6 +634,22 @@ export const useStore = create<TuneMAState>((set, get) => ({
       });
     } catch (err) {
       get().toast(err instanceof Error ? err.message : "Repeat not supported on this speaker", "error");
+    }
+  },
+
+  toggleAutoplay: async () => {
+    const id = get().activePlayerId;
+    if (!id) return;
+    const q = get().queues[id];
+    const current = q?.autoplay_enabled ?? q?.dont_stop_the_music_enabled ?? false;
+    const next = !current;
+    try {
+      await maClient.send("player_queues/dont_stop_the_music", {
+        queue_id: id,
+        dont_stop_the_music_enabled: next,
+      });
+    } catch (err) {
+      get().toast(err instanceof Error ? err.message : "Could not toggle Autoplay", "error");
     }
   },
 

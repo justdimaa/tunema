@@ -15,6 +15,7 @@ export const LibraryPage: React.FC = () => {
   const players = useStore((s) => s.players);
   const activePlayerId = useStore((s) => s.activePlayerId);
   const navigate = useStore((s) => s.navigate);
+  const playMedia = useStore((s) => s.playMedia);
 
   const [subTab, setSubTab] = useState<LibSubTab>("playlists");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
@@ -206,7 +207,13 @@ export const LibraryPage: React.FC = () => {
                     transform: `translateY(${vRow.start}px)`,
                   }}
                 >
-                  <TrackRow item={track} isPlaying={activeIsPlaying && activeUri === track.uri} />
+                  <TrackRow
+                    item={track}
+                    isPlaying={activeIsPlaying && activeUri === track.uri}
+                    onPlay={() =>
+                      void playMedia(items.slice(vRow.index, vRow.index + 100), "replace")
+                    }
+                  />
                 </div>
               );
             })}

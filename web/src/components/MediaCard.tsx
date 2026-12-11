@@ -32,13 +32,13 @@ export const MediaCard: React.FC<MediaCardProps> = ({ item, size = "md" }) => {
         fallbackItem: item,
       });
     } else {
-      void playMedia(item, "play");
+      void playMedia(item, "replace");
     }
   };
 
   const handlePlay = (e: React.MouseEvent) => {
     e.stopPropagation();
-    void playMedia(item, "play");
+    void playMedia(item, "replace");
   };
 
   const FallbackIcon =

@@ -41,7 +41,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
 
   const triggerPlay = () => {
     if (onPlay) onPlay();
-    else void playMedia(item, "play");
+    else void playMedia(item, "replace");
   };
 
   return (
@@ -218,7 +218,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
                   type="button"
                   onClick={() => {
                     setMenuOpen(false);
-                    void playMedia(item, "play", true);
+                    void playMedia(item, "replace", true);
                   }}
                   className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm text-neutral-200 hover:bg-white/10"
                 >

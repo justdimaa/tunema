@@ -158,8 +158,8 @@ export const DetailPage: React.FC = () => {
             <button
               type="button"
               onClick={() => {
-                if (item) void playMedia(item, "play");
-                else if (tracks.length > 0) void playMedia(tracks, "play");
+                if (item) void playMedia(item, "replace");
+                else if (tracks.length > 0) void playMedia(tracks, "replace");
               }}
               className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-2.5 text-sm font-semibold text-black transition hover:bg-neutral-200 active:scale-95"
             >
@@ -171,7 +171,7 @@ export const DetailPage: React.FC = () => {
                 type="button"
                 onClick={() => {
                   const shuffled = [...tracks].sort(() => Math.random() - 0.5);
-                  void playMedia(shuffled, "play");
+                  void playMedia(shuffled, "replace");
                 }}
                 className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.06] px-5 py-2.5 text-sm font-semibold text-white hover:bg-white/15"
               >
@@ -182,7 +182,7 @@ export const DetailPage: React.FC = () => {
             {item && (
               <button
                 type="button"
-                onClick={() => void playMedia(item, "play", true)}
+                onClick={() => void playMedia(item, "replace", true)}
                 className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.06] px-5 py-2.5 text-sm font-semibold text-white hover:bg-white/15"
               >
                 <Radio className="h-4 w-4" /> Radio
@@ -234,7 +234,7 @@ export const DetailPage: React.FC = () => {
                     index={idx}
                     showArt={detail.mediaType !== "album"}
                     isPlaying={activeIsPlaying && activeUri === t.uri}
-                    onPlay={() => void playMedia(tracks.slice(idx), "play")}
+                    onPlay={() => void playMedia(tracks.slice(idx), "replace")}
                   />
                 ))}
               </div>
