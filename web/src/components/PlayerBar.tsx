@@ -94,13 +94,13 @@ export const PlayerBar: React.FC = () => {
         >
           <div className="absolute inset-x-0 top-[2px] h-[2px] bg-white/15 transition-all group-hover:h-[4px]">
             <div
-              className="h-full bg-[#ff0033] transition-[width] duration-300"
+              className="h-full bg-gradient-to-r from-[#ff1744] via-[#e5197c] to-[#9b3bff] transition-[width] duration-300"
               style={{ width: `${progressPct}%` }}
             />
           </div>
           {caps.canSeek && duration > 0 && (
             <div
-              className="pointer-events-none absolute top-[3px] h-3 w-3 -translate-x-1/2 -translate-y-1/2 scale-0 rounded-full bg-[#ff0033] shadow transition-transform group-hover:scale-100"
+              className="pointer-events-none absolute top-[3px] h-3 w-3 -translate-x-1/2 -translate-y-1/2 scale-0 rounded-full bg-[#e5197c] shadow transition-transform group-hover:scale-100"
               style={{ left: `${progressPct}%` }}
             />
           )}
@@ -316,7 +316,10 @@ export const PlayerBar: React.FC = () => {
 
         {/* Hairline bottom progress bar */}
         <div className="h-[2px] w-full bg-white/10">
-          <div className="h-full bg-[#ff0033]" style={{ width: `${progressPct}%` }} />
+          <div
+            className="h-full bg-gradient-to-r from-[#ff1744] via-[#e5197c] to-[#9b3bff]"
+            style={{ width: `${progressPct}%` }}
+          />
         </div>
       </div>
     </>

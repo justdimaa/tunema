@@ -20,9 +20,9 @@ import { VolumeSlider } from "./VolumeSlider";
 
 export const EqBars: React.FC<{ className?: string }> = ({ className = "" }) => (
   <span className={`inline-flex h-3.5 items-end gap-[2px] ${className}`} aria-hidden="true">
-    <span className="eq-bar-1 h-full w-[3px] rounded-full bg-[#ff0033]" />
-    <span className="eq-bar-2 h-full w-[3px] rounded-full bg-[#ff0033]" />
-    <span className="eq-bar-3 h-full w-[3px] rounded-full bg-[#ff0033]" />
+    <span className="eq-bar-1 h-full w-[3px] rounded-full bg-[#ff1744]" />
+    <span className="eq-bar-2 h-full w-[3px] rounded-full bg-[#e5197c]" />
+    <span className="eq-bar-3 h-full w-[3px] rounded-full bg-[#9b3bff]" />
   </span>
 );
 

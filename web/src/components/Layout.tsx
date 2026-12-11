@@ -7,7 +7,6 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
-  Play,
   Search,
   Settings2,
   X,
@@ -15,6 +14,7 @@ import {
 import { maClient } from "../api/maClient";
 import type { MediaItem } from "../api/types";
 import { useStore, type NavTab } from "../store/useStore";
+import { BrandLogo } from "./BrandLogo";
 import { NowPlayingSheet } from "./NowPlayingSheet";
 import { PlayerBar } from "./PlayerBar";
 import { SpeakerPicker } from "./SpeakerPicker";
@@ -97,9 +97,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
               onClick={() => navigate("home")}
               className="flex items-center gap-2.5 overflow-hidden"
             >
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#ff0033]">
-                <Play className="h-4 w-4 translate-x-[0.5px] fill-white text-white" />
-              </div>
+              <BrandLogo className="h-8 w-8 shrink-0" />
               {!railCollapsed && (
                 <span className="truncate text-lg font-bold tracking-tight text-white">
                   TuneMA
@@ -234,9 +232,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                 onClick={() => navigate("home")}
                 className="flex items-center gap-2"
               >
-                <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#ff0033]">
-                  <Play className="h-3.5 w-3.5 translate-x-[0.5px] fill-white text-white" />
-                </div>
+                <BrandLogo className="h-7 w-7 shrink-0" />
                 <span className="text-lg font-bold tracking-tight">TuneMA</span>
               </button>
             </div>

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { KeyRound, Loader2, LogIn, Play } from "lucide-react";
+import { KeyRound, Loader2, LogIn } from "lucide-react";
 import { maClient } from "../api/maClient";
+import { BrandLogo } from "./BrandLogo";
 
 export const AuthScreen: React.FC = () => {
   const [mode, setMode] = useState<"credentials" | "token">("credentials");
@@ -31,9 +32,7 @@ export const AuthScreen: React.FC = () => {
     <div className="flex min-h-dvh items-center justify-center bg-[#030303] px-4">
       <div className="w-full max-w-sm rounded-3xl border border-white/10 bg-[#121212] p-7 shadow-2xl">
         <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#ff0033] shadow-lg shadow-[#ff0033]/25">
-            <Play className="h-5 w-5 translate-x-[1px] fill-white text-white" />
-          </div>
+          <BrandLogo className="h-11 w-11 shrink-0 drop-shadow-[0_0_16px_rgba(229,25,124,0.4)]" />
           <div>
             <h1 className="text-xl font-bold tracking-tight text-white">TuneMA</h1>
             <p className="text-sm text-neutral-400">

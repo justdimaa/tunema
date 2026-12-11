@@ -1,7 +1,8 @@
 import React, { useEffect } from "react";
-import { Loader2, Play, RefreshCw } from "lucide-react";
+import { Loader2, RefreshCw } from "lucide-react";
 import { maClient } from "./api/maClient";
 import { AuthScreen } from "./components/AuthScreen";
+import { BrandLogo } from "./components/BrandLogo";
 import { Layout } from "./components/Layout";
 import { DetailPage } from "./pages/DetailPage";
 import { ExplorePage } from "./pages/ExplorePage";
@@ -45,9 +46,7 @@ export const App: React.FC = () => {
   if (connection !== "ready") {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-[#030303] px-4 text-center">
-        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#ff0033] shadow-xl shadow-[#ff0033]/25">
-          <Play className="h-6 w-6 translate-x-[1px] fill-white text-white" />
-        </div>
+        <BrandLogo className="h-14 w-14 drop-shadow-[0_0_24px_rgba(229,25,124,0.45)]" />
         <div className="flex items-center gap-2 text-sm font-medium text-neutral-200">
           <Loader2 className="h-4 w-4 animate-spin" />
           {connection === "authenticating"

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="tunema-bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#141118" />
+      <stop offset="100%" stop-color="#09080C" />
+    </linearGradient>
+    <linearGradient id="tunema-bars" x1="12" y1="18" x2="52" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF1744" />
+      <stop offset="46%" stop-color="#E5197C" />
+      <stop offset="78%" stop-color="#A82BFF" />
+      <stop offset="100%" stop-color="#7C3AED" />
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="62" height="62" rx="15" fill="url(#tunema-bg)" stroke="rgba(255,255,255,0.12)" stroke-width="1.5" />
+  <rect x="12.5" y="24" width="5.4" height="16" rx="2.7" fill="url(#tunema-bars)" />
+  <rect x="20.9" y="17.5" width="5.4" height="29" rx="2.7" fill="url(#tunema-bars)" />
+  <rect x="29.3" y="12" width="5.4" height="40" rx="2.7" fill="url(#tunema-bars)" />
+  <rect x="37.7" y="19" width="5.4" height="26" rx="2.7" fill="url(#tunema-bars)" />
+  <rect x="46.1" y="23.5" width="5.4" height="17" rx="2.7" fill="url(#tunema-bars)" />
+</svg>
