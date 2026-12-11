@@ -12,14 +12,38 @@ class TuneMAPanel extends HTMLElement {
 
   connectedCallback() {
     window.addEventListener("message", this._onMessage);
+    this._applyFullHeight();
+    if (!this._iframe || !this.contains(this._iframe)) {
+      this._bootstrapped = false;
+      this._renderLoading();
+      if (this._hass) {
+        this._bootstrap();
+      }
+    }
+  }
+
+  _applyFullHeight() {
+    // Home Assistant's <ha-panel-custom> host has height: auto by default,
+    // which causes child percentage heights and iframes to collapse to 150px.
+    const host = this.parentElement || this.getRootNode?.()?.host;
+    if (host && host.tagName === "HA-PANEL-CUSTOM") {
+      host.style.display = "block";
+      host.style.width = "100%";
+      host.style.height = "100%";
+    }
     this.style.display = "block";
     this.style.width = "100%";
     this.style.height = "100%";
+    this.style.overflow = "hidden";
     this.style.background = "#030303";
-    this._renderLoading();
-    if (this._hass) {
-      this._bootstrap();
-    }
+
+    // Defensive fallback if an HA theme/wrapper still lacks a definite height
+    requestAnimationFrame(() => {
+      const h = this.getBoundingClientRect().height;
+      if (h < 250) {
+        this.style.height = "100dvh";
+      }
+    });
   }
 
   disconnectedCallback() {
