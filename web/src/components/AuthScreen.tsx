@@ -36,7 +36,7 @@ export const AuthScreen: React.FC = () => {
           </div>
           <div>
             <h1 className="text-xl font-bold tracking-tight text-white">TuneMA</h1>
-            <p className="text-xs text-neutral-400">
+            <p className="text-sm text-neutral-400">
               Sign in to Music Assistant
               {maClient.serverInfo?.server_version
                 ? ` v${maClient.serverInfo.server_version}`
@@ -45,7 +45,7 @@ export const AuthScreen: React.FC = () => {
           </div>
         </div>
 
-        <div className="mb-5 grid grid-cols-2 rounded-xl bg-white/[0.06] p-1 text-xs font-medium">
+        <div className="mb-5 grid grid-cols-2 rounded-xl bg-white/[0.06] p-1 text-sm font-medium">
           <button
             type="button"
             onClick={() => {
@@ -76,7 +76,7 @@ export const AuthScreen: React.FC = () => {
           {mode === "credentials" ? (
             <>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-neutral-300">
+                <label className="mb-1.5 block text-sm font-medium text-neutral-300">
                   Username
                 </label>
                 <input
@@ -90,7 +90,7 @@ export const AuthScreen: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-neutral-300">
+                <label className="mb-1.5 block text-sm font-medium text-neutral-300">
                   Password
                 </label>
                 <input
@@ -105,7 +105,7 @@ export const AuthScreen: React.FC = () => {
             </>
           ) : (
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-neutral-300">
+              <label className="mb-1.5 block text-sm font-medium text-neutral-300">
                 Long-lived Music Assistant Token
               </label>
               <input
@@ -120,7 +120,7 @@ export const AuthScreen: React.FC = () => {
           )}
 
           {error && (
-            <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300">
+            <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-sm text-red-300">
               {error}
             </div>
           )}
@@ -141,7 +141,7 @@ export const AuthScreen: React.FC = () => {
           </button>
         </form>
 
-        <p className="mt-5 text-center text-[11px] leading-relaxed text-neutral-500">
+        <p className="mt-5 text-center text-xs leading-relaxed text-neutral-400">
           Your browser receives its own Music Assistant session token. You can also configure an
           optional shared token in Home Assistant → Devices &amp; Services → TuneMA.
         </p>

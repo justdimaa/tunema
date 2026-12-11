@@ -58,9 +58,9 @@ export const App: React.FC = () => {
           <button
             type="button"
             onClick={() => void maClient.connect()}
-            className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-2 text-xs font-medium text-white hover:bg-white/20"
+            className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-2 text-sm font-medium text-white hover:bg-white/20"
           >
-            <RefreshCw className="h-3.5 w-3.5" /> Retry now
+            <RefreshCw className="h-4 w-4" /> Retry now
           </button>
         )}
       </div>

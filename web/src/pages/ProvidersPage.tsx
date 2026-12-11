@@ -1,7 +1,5 @@
 import React, { useMemo, useState } from "react";
 import {
-  AlertTriangle,
-  CheckCircle2,
   Disc3,
   KeyRound,
   Layers,
@@ -21,16 +19,11 @@ import { ConfigFlowModal, type FlowMode } from "../components/ConfigFlowModal";
 type CategoryTab = "music" | "player" | "metadata" | "plugin";
 
 function providerHint(domain: string, stage: string | undefined, available: boolean): string | null {
-  if (domain === "ytmusic") {
-    return available
-      ? "Synced with YouTube Music. If playback ever stops with 401/cookie expiry, click Reconnect to paste a fresh session cookie."
-      : "YouTube Music looks disconnected — click Reconnect to refresh your browser session cookie or verify your PO Token server.";
-  }
-  if (domain === "alexa") {
-    return "TuneMA automatically uses commit-on-release volume control and hides unsupported Alexa transport controls so Echo speakers never lag or drop commands.";
+  if (domain === "ytmusic" && !available) {
+    return "YouTube Music looks disconnected. Click Reconnect to refresh your session cookie or check your PO Token server.";
   }
   if (domain === "jellyfin" && stage === "unmaintained") {
-    return "Upstream Music Assistant marks the Jellyfin provider unmaintained (Artists, Albums & Search work; flat Songs stay empty). For full flat-track sync, you can also add Filesystem/SMB or OpenSubsonic below.";
+    return "Music Assistant's Jellyfin connector is unmaintained upstream (Artists, Albums & Search work; flat Songs stay empty). For full track sync, add Filesystem/SMB or OpenSubsonic below.";
   }
   return null;
 }
@@ -170,17 +163,14 @@ export const ProvidersPage: React.FC = () => {
   return (
     <div className="mx-auto max-w-[1280px] space-y-8 px-4 pb-12 pt-5 sm:px-8">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
-          Providers &amp; Sources
-        </h1>
-        <p className="mt-1 text-sm text-neutral-400">
-          Connect streaming services, local libraries, smart speakers, and lyrics directly through
-          Music Assistant&apos;s native setup flows.
+        <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">Providers</h1>
+        <p className="mt-1.5 text-sm text-neutral-400">
+          Connect streaming services, local libraries, speakers, and lyrics providers.
         </p>
       </div>
 
       {/* Category tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-white/[0.08] pb-3">
+      <div className="flex flex-wrap gap-2 border-b border-white/[0.08] pb-3.5">
         {(
           [
             { id: "music", label: "Music Sources", icon: Disc3 },
@@ -193,7 +183,7 @@ export const ProvidersPage: React.FC = () => {
             key={id}
             type="button"
             onClick={() => setCategory(id)}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition ${
               category === id
                 ? "bg-white text-black"
                 : "bg-white/[0.06] text-neutral-300 hover:bg-white/12 hover:text-white"
@@ -206,17 +196,15 @@ export const ProvidersPage: React.FC = () => {
       </div>
 
       {/* Configured instances */}
-      <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-neutral-400">
-          Active in your setup ({configuredInCategory.length})
-        </h2>
+      <section className="space-y-3.5">
+        <h2 className="text-xl font-bold text-white">Configured</h2>
 
         {configuredInCategory.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-white/12 bg-white/[0.02] p-6 text-center text-sm text-neutral-400">
             No {category} providers configured yet. Pick one below to add it.
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
             {configuredInCategory.map((item) => {
               const hint = providerHint(item.domain, item.manifest?.stage, item.available);
               const busy = busyId === item.instanceId;
@@ -228,56 +216,59 @@ export const ProvidersPage: React.FC = () => {
                   <div>
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2.5">
                           <h3 className="truncate text-base font-semibold text-white">
                             {item.name}
                           </h3>
                           <span
-                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                              item.available
-                                ? "bg-emerald-500/15 text-emerald-300"
-                                : "bg-amber-500/15 text-amber-300"
+                            className={`inline-flex items-center gap-1.5 text-sm font-medium ${
+                              item.available ? "text-emerald-400" : "text-amber-300"
                             }`}
                           >
-                            {item.available ? (
-                              <CheckCircle2 className="h-3 w-3" />
-                            ) : (
-                              <AlertTriangle className="h-3 w-3" />
-                            )}
+                            <span
+                              className={`h-2 w-2 rounded-full ${
+                                item.available ? "bg-emerald-400" : "bg-amber-400"
+                              }`}
+                            />
                             {item.available ? "Connected" : "Needs attention"}
                           </span>
-                          {item.manifest?.stage && item.manifest.stage !== "stable" && (
-                            <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] uppercase text-neutral-400">
-                              {item.manifest.stage}
-                            </span>
-                          )}
                         </div>
-                        <p className="mt-1 line-clamp-2 text-xs text-neutral-400">
+                        <p className="mt-1.5 line-clamp-2 text-sm text-neutral-400">
                           {item.manifest?.description || item.domain}
                         </p>
                       </div>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleRemove(item.instanceId, item.name)}
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-neutral-500 transition hover:bg-red-500/15 hover:text-red-400"
+                        title="Remove provider"
+                        aria-label={`Remove ${item.name}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
                     </div>
 
                     {item.lastError && (
-                      <div className="mt-3 rounded-xl border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+                      <div className="mt-3 rounded-xl border border-red-500/25 bg-red-500/10 px-3.5 py-2.5 text-sm text-red-300">
                         {item.lastError}
                       </div>
                     )}
 
                     {hint && (
-                      <div className="mt-3 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[11px] leading-relaxed text-neutral-300">
+                      <div className="mt-3 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3.5 py-2.5 text-sm leading-relaxed text-neutral-300">
                         {hint}
                       </div>
                     )}
                   </div>
 
-                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/[0.07] pt-3">
+                  <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-white/[0.07] pt-3">
                     {category === "music" && (
                       <button
                         type="button"
                         disabled={busy}
                         onClick={() => void handleSync(item.instanceId, item.name)}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/20 disabled:opacity-40"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/20 disabled:opacity-40"
                       >
                         <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
                         Sync
@@ -294,7 +285,7 @@ export const ProvidersPage: React.FC = () => {
                           name: item.name,
                         })
                       }
-                      className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/20"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/20"
                     >
                       <Settings className="h-3.5 w-3.5" /> Configure
                     </button>
@@ -309,7 +300,7 @@ export const ProvidersPage: React.FC = () => {
                           name: item.name,
                         })
                       }
-                      className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/20"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/20"
                     >
                       <KeyRound className="h-3.5 w-3.5" /> Reconnect
                     </button>
@@ -318,20 +309,9 @@ export const ProvidersPage: React.FC = () => {
                       type="button"
                       disabled={busy}
                       onClick={() => void handleReload(item.instanceId, item.name)}
-                      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-neutral-400 hover:bg-white/10 hover:text-white"
+                      className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-sm font-medium text-neutral-300 hover:bg-white/10 hover:text-white"
                     >
                       Reload
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void handleRemove(item.instanceId, item.name)}
-                      className="ml-auto flex h-8 w-8 items-center justify-center rounded-full text-neutral-500 hover:bg-red-500/15 hover:text-red-400"
-                      title="Remove provider"
-                      aria-label={`Remove ${item.name}`}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
@@ -344,17 +324,15 @@ export const ProvidersPage: React.FC = () => {
       {/* Add new provider gallery */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-neutral-400">
-            Add provider ({availableManifests.length})
-          </h2>
+          <h2 className="text-xl font-bold text-white">Add provider</h2>
           <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-400" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
             <input
               type="text"
               value={galleryQuery}
               onChange={(e) => setGalleryQuery(e.target.value)}
-              placeholder="Search Spotify, YT Music, Sonos, SMB…"
-              className="w-full rounded-full border border-white/12 bg-white/[0.06] py-1.5 pl-9 pr-3 text-xs text-white placeholder-neutral-400 outline-none focus:border-white/35"
+              placeholder="Search Spotify, YT Music, Sonos, SMB"
+              className="w-full rounded-full border border-white/12 bg-white/[0.06] py-2 pl-10 pr-3.5 text-sm text-white placeholder-neutral-400 outline-none focus:border-white/35"
             />
           </div>
         </div>
@@ -369,22 +347,15 @@ export const ProvidersPage: React.FC = () => {
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-sm font-semibold text-white">{m.name}</span>
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/10 text-white transition group-hover:bg-white group-hover:text-black">
+                  <span className="truncate text-[15px] font-medium text-white">{m.name}</span>
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-white transition group-hover:bg-white group-hover:text-black">
                     <Plus className="h-4 w-4" />
                   </span>
                 </div>
-                <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-neutral-400">
+                <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-neutral-400">
                   {m.description || m.domain}
                 </p>
               </div>
-              {m.stage && m.stage !== "stable" && (
-                <div className="mt-3">
-                  <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] uppercase text-neutral-400">
-                    {m.stage}
-                  </span>
-                </div>
-              )}
             </button>
           ))}
         </div>

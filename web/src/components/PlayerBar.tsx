@@ -138,7 +138,7 @@ export const PlayerBar: React.FC = () => {
             >
               <SkipForward className="h-5 w-5 fill-current" />
             </button>
-            <span className="ml-2 text-xs tabular-nums text-neutral-400">
+            <span className="ml-2 text-sm tabular-nums text-neutral-400">
               {duration > 0 ? `${formatTime(elapsed)} / ${formatTime(duration)}` : ""}
             </span>
           </div>
@@ -158,8 +158,8 @@ export const PlayerBar: React.FC = () => {
               )}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-medium text-white">{title}</div>
-              <div className="truncate text-xs text-neutral-400">{artist}</div>
+              <div className="truncate text-[15px] font-medium text-white">{title}</div>
+              <div className="truncate text-sm text-neutral-400">{artist}</div>
             </div>
             {currentItem && (
               <button
@@ -222,15 +222,15 @@ export const PlayerBar: React.FC = () => {
             <button
               type="button"
               onClick={() => setSpeakerPickerOpen(true)}
-              className="ml-1 inline-flex max-w-[175px] items-center gap-2 rounded-full border border-white/12 bg-white/[0.07] px-3 py-1.5 text-xs font-medium text-white transition hover:border-white/25 hover:bg-white/[0.14]"
+              className="ml-1 inline-flex max-w-[185px] items-center gap-2 rounded-full border border-white/12 bg-white/[0.07] px-3.5 py-1.5 text-sm font-medium text-white transition hover:border-white/25 hover:bg-white/[0.14]"
               title="Switch speaker"
             >
               {isPlaying ? (
                 <EqBars className="h-3" />
               ) : isLocal ? (
-                <Laptop className="h-3.5 w-3.5 shrink-0 text-neutral-300" />
+                <Laptop className="h-4 w-4 shrink-0 text-neutral-300" />
               ) : (
-                <Speaker className="h-3.5 w-3.5 shrink-0 text-neutral-300" />
+                <Speaker className="h-4 w-4 shrink-0 text-neutral-300" />
               )}
               <span className="truncate">{speakerLabel}</span>
             </button>
@@ -268,8 +268,8 @@ export const PlayerBar: React.FC = () => {
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-medium text-white">{title}</div>
-            <div className="flex items-center gap-1.5 truncate text-xs text-neutral-400">
+            <div className="truncate text-[15px] font-medium text-white">{title}</div>
+            <div className="flex items-center gap-1.5 truncate text-sm text-neutral-400">
               <span className="truncate">{artist}</span>
               {player && (
                 <>

@@ -8,9 +8,8 @@ import { TrackRow } from "../components/TrackRow";
 
 const Shelf: React.FC<{
   title: string;
-  subtitle?: string;
   items: MediaItem[];
-}> = ({ title, subtitle, items }) => {
+}> = ({ title, items }) => {
   const scrollerRef = useRef<HTMLDivElement>(null);
 
   const scrollBy = (dir: number) => {
@@ -22,18 +21,11 @@ const Shelf: React.FC<{
   if (items.length === 0) return null;
 
   return (
-    <section className="space-y-3">
-      <div className="flex items-end justify-between gap-4">
-        <div className="min-w-0">
-          {subtitle && (
-            <div className="text-[11px] font-medium uppercase tracking-wider text-neutral-400">
-              {subtitle}
-            </div>
-          )}
-          <h2 className="truncate text-xl font-bold tracking-tight text-white sm:text-2xl">
-            {title}
-          </h2>
-        </div>
+    <section className="space-y-3.5">
+      <div className="flex items-center justify-between gap-4">
+        <h2 className="truncate text-2xl font-bold tracking-tight text-white sm:text-[28px]">
+          {title}
+        </h2>
 
         <div className="hidden shrink-0 items-center gap-1.5 sm:flex">
           <button
@@ -224,21 +216,16 @@ export const HomePage: React.FC = () => {
 
         {/* Quick Picks (4-row YT Music grid) */}
         {quickPicks.length >= 4 && (
-          <section className="space-y-3">
-            <div>
-              <div className="text-[11px] font-medium uppercase tracking-wider text-neutral-400">
-                Start listening from a track
-              </div>
-              <h2 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
-                Quick picks
-              </h2>
-            </div>
+          <section className="space-y-3.5">
+            <h2 className="text-2xl font-bold tracking-tight text-white sm:text-[28px]">
+              Quick picks
+            </h2>
 
             <div className="no-scrollbar -mx-4 flex gap-4 overflow-x-auto px-4 pb-1 sm:-mx-0 sm:px-0">
               {Array.from({ length: Math.ceil(quickPicks.length / 4) }).map((_, colIdx) => (
                 <div
                   key={colIdx}
-                  className="w-[84vw] max-w-[380px] shrink-0 space-y-1 sm:w-[340px]"
+                  className="w-[84vw] max-w-[380px] shrink-0 space-y-1 sm:w-[360px]"
                 >
                   {quickPicks.slice(colIdx * 4, colIdx * 4 + 4).map((track) => (
                     <TrackRow
@@ -259,11 +246,6 @@ export const HomePage: React.FC = () => {
           <Shelf
             key={`${folder.provider}-${folder.item_id}`}
             title={folder.name}
-            subtitle={
-              folder.provider && folder.provider !== "recommendations"
-                ? providerBadgeLabel(folder.provider)
-                : undefined
-            }
             items={folder.items}
           />
         ))}

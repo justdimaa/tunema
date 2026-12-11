@@ -89,26 +89,26 @@ export const LibraryPage: React.FC = () => {
 
         <div className="flex items-center gap-2">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-400" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
             <input
               type="text"
               value={filterText}
               onChange={(e) => setFilterText(e.target.value)}
-              placeholder={`Filter ${subTab}…`}
-              className="w-44 rounded-full border border-white/10 bg-white/[0.06] py-1.5 pl-8 pr-3 text-xs text-white placeholder-neutral-400 outline-none focus:border-white/30 sm:w-56"
+              placeholder={`Filter ${subTab}`}
+              className="w-48 rounded-full border border-white/10 bg-white/[0.06] py-2 pl-9 pr-3.5 text-sm text-white placeholder-neutral-400 outline-none focus:border-white/30 sm:w-60"
             />
           </div>
 
           <button
             type="button"
             onClick={() => setFavoritesOnly((f) => !f)}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium transition ${
               favoritesOnly
                 ? "bg-[#ff0033] text-white"
                 : "border border-white/10 bg-white/[0.06] text-neutral-300 hover:bg-white/12"
             }`}
           >
-            <Heart className={`h-3.5 w-3.5 ${favoritesOnly ? "fill-current" : ""}`} />
+            <Heart className={`h-4 w-4 ${favoritesOnly ? "fill-current" : ""}`} />
             Favorites
           </button>
         </div>
@@ -145,32 +145,31 @@ export const LibraryPage: React.FC = () => {
         !hasJellyfinTracks &&
         !loading &&
         !dismissedJfHint && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/20 bg-amber-500/[0.07] px-4 py-3 text-xs text-amber-200">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/20 bg-amber-500/[0.07] px-4 py-3 text-sm text-amber-200">
             <div className="flex flex-1 items-start gap-2.5">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
               <span>
-                Music Assistant&apos;s Jellyfin connector is marked unmaintained upstream and does
-                not populate the flat <strong>Songs</strong> view. Your Jellyfin music is still
-                available under <strong>Albums</strong>, <strong>Artists</strong>, and{" "}
-                <strong>Search</strong> — or add a Filesystem/SMB or OpenSubsonic provider for full
-                track sync.
+                Music Assistant&apos;s Jellyfin connector does not populate the flat{" "}
+                <strong>Songs</strong> view. Your Jellyfin library is available under{" "}
+                <strong>Albums</strong>, <strong>Artists</strong>, and <strong>Search</strong>, or
+                you can add a Filesystem/SMB or OpenSubsonic provider for full track sync.
               </span>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => navigate("providers")}
-                className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 px-3 py-1.5 font-semibold text-amber-100 hover:bg-amber-400/30"
+                className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 px-3.5 py-1.5 text-sm font-medium text-amber-100 hover:bg-amber-400/30"
               >
-                <Settings2 className="h-3.5 w-3.5" /> Providers
+                <Settings2 className="h-4 w-4" /> Providers
               </button>
               <button
                 type="button"
                 onClick={() => setDismissedJfHint(true)}
-                className="flex h-7 w-7 items-center justify-center rounded-full text-amber-300/70 hover:bg-amber-400/20 hover:text-amber-100"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-amber-300/70 hover:bg-amber-400/20 hover:text-amber-100"
                 aria-label="Dismiss notice"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
           </div>

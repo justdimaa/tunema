@@ -161,10 +161,10 @@ export const NowPlayingSheet: React.FC = () => {
         <button
           type="button"
           onClick={() => setSpeakerPickerOpen(true)}
-          className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.08] px-3.5 py-1.5 text-xs font-medium text-white backdrop-blur-md hover:bg-white/15"
+          className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.08] px-4 py-1.5 text-sm font-medium text-white backdrop-blur-md hover:bg-white/15"
         >
-          {isPlaying ? <EqBars className="h-3" /> : <Speaker className="h-3.5 w-3.5" />}
-          <span className="max-w-[180px] truncate">
+          {isPlaying ? <EqBars className="h-3" /> : <Speaker className="h-4 w-4" />}
+          <span className="max-w-[190px] truncate">
             {player ? player.display_name || player.name : "Select speaker"}
           </span>
         </button>
@@ -217,7 +217,7 @@ export const NowPlayingSheet: React.FC = () => {
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
-              <div className="mt-1.5 flex justify-between text-[11px] tabular-nums text-neutral-400">
+              <div className="mt-1.5 flex justify-between text-xs tabular-nums text-neutral-400">
                 <span>{formatTime(elapsed)}</span>
                 <span>{formatTime(duration)}</span>
               </div>
@@ -314,13 +314,13 @@ export const NowPlayingSheet: React.FC = () => {
                 key={id}
                 type="button"
                 onClick={() => setTab(id)}
-                className={`flex items-center justify-center gap-2 border-b-2 py-3.5 text-xs font-semibold uppercase tracking-wider transition ${
+                className={`flex items-center justify-center gap-2 border-b-2 py-3.5 text-sm font-medium transition ${
                   tab === id
                     ? "border-white text-white"
                     : "border-transparent text-neutral-400 hover:text-neutral-200"
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" />
+                <Icon className="h-4 w-4" />
                 {label}
               </button>
             ))}
@@ -330,16 +330,16 @@ export const NowPlayingSheet: React.FC = () => {
             {tab === "upnext" && (
               <div>
                 <div className="mb-2 flex items-center justify-between px-2">
-                  <span className="text-xs text-neutral-400">
+                  <span className="text-sm text-neutral-400">
                     {items.length} {items.length === 1 ? "track" : "tracks"} in queue
                   </span>
                   {activePlayerId && items.length > 0 && (
                     <button
                       type="button"
                       onClick={() => void clearQueue(activePlayerId)}
-                      className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs text-neutral-400 hover:bg-white/10 hover:text-white"
+                      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm text-neutral-400 hover:bg-white/10 hover:text-white"
                     >
-                      <Trash2 className="h-3 w-3" /> Clear
+                      <Trash2 className="h-3.5 w-3.5" /> Clear
                     </button>
                   )}
                 </div>
@@ -383,17 +383,17 @@ export const NowPlayingSheet: React.FC = () => {
                           </div>
                           <div className="min-w-0 flex-1">
                             <div
-                              className={`truncate text-sm font-medium ${
+                              className={`truncate text-[15px] font-medium ${
                                 active ? "text-[#ff4e6a]" : "text-white"
                               }`}
                             >
                               {qi.media_item?.name || qi.name}
                             </div>
-                            <div className="truncate text-xs text-neutral-400">
+                            <div className="truncate text-sm text-neutral-400">
                               {qi.media_item?.artists?.map((a) => a.name).join(", ") || ""}
                             </div>
                           </div>
-                          <span className="text-xs tabular-nums text-neutral-400">
+                          <span className="text-sm tabular-nums text-neutral-400">
                             {formatTime(qi.duration)}
                           </span>
                           <button
@@ -448,9 +448,9 @@ export const NowPlayingSheet: React.FC = () => {
                     })}
                   </div>
                 ) : lyricsEntry?.plain ? (
-                  <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-neutral-200">
+                  <div className="whitespace-pre-line text-base leading-relaxed text-neutral-200">
                     {lyricsEntry.plain}
-                  </pre>
+                  </div>
                 ) : (
                   <div className="py-12 text-center text-sm text-neutral-400">
                     No lyrics available for this track.
@@ -480,7 +480,7 @@ export const NowPlayingSheet: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => void playMedia(currentTrack, "play", true)}
-                        className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-black hover:bg-neutral-200"
+                        className="rounded-full bg-white px-5 py-2 text-sm font-medium text-black hover:bg-neutral-200"
                       >
                         Start Radio Mix from this track
                       </button>

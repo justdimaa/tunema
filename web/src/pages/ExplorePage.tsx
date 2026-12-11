@@ -87,20 +87,20 @@ export const ExplorePage: React.FC = () => {
         </div>
 
         {/* Breadcrumbs */}
-        <nav className="flex flex-wrap items-center gap-1 text-xs text-neutral-400">
+        <nav className="flex flex-wrap items-center gap-1 text-sm text-neutral-400">
           {crumbs.map((c, idx) => (
             <React.Fragment key={`${c.path}-${idx}`}>
-              {idx > 0 && <ChevronRight className="h-3.5 w-3.5 text-neutral-600" />}
+              {idx > 0 && <ChevronRight className="h-4 w-4 text-neutral-600" />}
               <button
                 type="button"
                 onClick={() => setCrumbs(crumbs.slice(0, idx + 1))}
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition ${
                   idx === crumbs.length - 1
                     ? "bg-white/12 font-medium text-white"
                     : "hover:bg-white/[0.06] hover:text-white"
                 }`}
               >
-                {idx === 0 && <Home className="h-3 w-3" />}
+                {idx === 0 && <Home className="h-3.5 w-3.5" />}
                 {c.label}
               </button>
             </React.Fragment>
@@ -116,9 +116,7 @@ export const ExplorePage: React.FC = () => {
         <div className="space-y-8">
           {folders.length > 0 && (
             <section>
-              <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-neutral-400">
-                Browse folders &amp; sources
-              </h2>
+              <h2 className="mb-3 text-xl font-bold text-white">Sources</h2>
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
                 {folders.map((f, idx) => (
                   <button
@@ -131,8 +129,7 @@ export const ExplorePage: React.FC = () => {
                       <Folder className="h-5 w-5" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-semibold text-white">{f.name}</div>
-                      <div className="truncate text-xs text-neutral-400">Open source</div>
+                      <div className="truncate text-[15px] font-medium text-white">{f.name}</div>
                     </div>
                     <ChevronRight className="h-4 w-4 shrink-0 text-neutral-500" />
                   </button>
@@ -143,9 +140,7 @@ export const ExplorePage: React.FC = () => {
 
           {cards.length > 0 && (
             <section>
-              <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-neutral-400">
-                Collections
-              </h2>
+              <h2 className="mb-3 text-xl font-bold text-white">Collections</h2>
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
                 {cards.map((item, idx) => (
                   <MediaCard key={`${item.uri}-${idx}`} item={item} size="sm" />
@@ -156,9 +151,7 @@ export const ExplorePage: React.FC = () => {
 
           {tracks.length > 0 && (
             <section>
-              <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider text-neutral-400">
-                Tracks ({tracks.length})
-              </h2>
+              <h2 className="mb-2 text-xl font-bold text-white">Songs</h2>
               <div className="space-y-0.5">
                 {tracks.map((t) => (
                   <TrackRow key={t.uri} item={t} />
@@ -170,10 +163,8 @@ export const ExplorePage: React.FC = () => {
           {currentPath === "root" && radios.length > 0 && (
             <section>
               <div className="mb-3 flex items-center gap-2">
-                <Radio className="h-4 w-4 text-neutral-400" />
-                <h2 className="text-sm font-semibold uppercase tracking-wider text-neutral-400">
-                  Radio stations
-                </h2>
+                <Radio className="h-5 w-5 text-neutral-300" />
+                <h2 className="text-xl font-bold text-white">Radio stations</h2>
               </div>
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
                 {radios.map((r) => (

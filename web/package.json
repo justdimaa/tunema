@@ -1,7 +1,7 @@
 {
   "name": "tunema-web",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,6 +11,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@fontsource/roboto": "^5.3.1",
     "@sendspin/sendspin-js": "^6.1.0",
     "@tanstack/react-virtual": "^3.13.12",
     "lucide-react": "^0.511.0",

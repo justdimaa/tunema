@@ -200,7 +200,7 @@ export const ConfigFlowModal: React.FC<ConfigFlowModalProps> = ({ mode, onClose 
         {/* Header */}
         <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
           <div className="min-w-0">
-            <h2 className="truncate text-base font-semibold text-white">
+            <h2 className="truncate text-lg font-bold text-white">
               {step?.title ||
                 (mode.kind === "setup"
                   ? `Set up ${mode.name}`
@@ -208,7 +208,7 @@ export const ConfigFlowModal: React.FC<ConfigFlowModalProps> = ({ mode, onClose 
                     ? `Reconnect ${mode.name}`
                     : `Configure ${mode.name}`)}
             </h2>
-            <p className="text-xs text-neutral-400">Music Assistant provider configuration</p>
+            <p className="text-sm text-neutral-400">Provider settings</p>
           </div>
           <button
             type="button"
@@ -225,19 +225,19 @@ export const ConfigFlowModal: React.FC<ConfigFlowModalProps> = ({ mode, onClose 
           {loading ? (
             <div className="flex flex-col items-center justify-center gap-3 py-12 text-neutral-400">
               <Loader2 className="h-6 w-6 animate-spin text-white" />
-              <span className="text-xs">Loading configuration…</span>
+              <span className="text-sm">Loading configuration…</span>
             </div>
           ) : step?.type === "finish" ? (
             <div className="flex flex-col items-center gap-3 py-8 text-center">
               <CheckCircle2 className="h-12 w-12 text-emerald-400" />
               <h3 className="text-lg font-semibold text-white">All set!</h3>
-              <p className="max-w-sm text-xs text-neutral-400">
+              <p className="max-w-sm text-sm text-neutral-400">
                 {step.description || `${mode.name} is now connected to Music Assistant.`}
               </p>
               <button
                 type="button"
                 onClick={onClose}
-                className="mt-2 rounded-full bg-white px-6 py-2 text-xs font-semibold text-black hover:bg-neutral-200"
+                className="mt-2 rounded-full bg-white px-6 py-2 text-sm font-medium text-black hover:bg-neutral-200"
               >
                 Done
               </button>
@@ -246,13 +246,13 @@ export const ConfigFlowModal: React.FC<ConfigFlowModalProps> = ({ mode, onClose 
             <div className="flex flex-col items-center gap-3 py-8 text-center">
               <AlertCircle className="h-12 w-12 text-red-400" />
               <h3 className="text-base font-semibold text-white">Setup stopped</h3>
-              <p className="max-w-sm text-xs text-neutral-400">
+              <p className="max-w-sm text-sm text-neutral-400">
                 {step.reason || step.description || "This provider setup was aborted."}
               </p>
               <button
                 type="button"
                 onClick={onClose}
-                className="mt-2 rounded-full bg-white/15 px-5 py-2 text-xs font-semibold text-white hover:bg-white/25"
+                className="mt-2 rounded-full bg-white/15 px-5 py-2 text-sm font-medium text-white hover:bg-white/25"
               >
                 Close
               </button>
@@ -268,13 +268,13 @@ export const ConfigFlowModal: React.FC<ConfigFlowModalProps> = ({ mode, onClose 
                   href={step.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black hover:bg-neutral-200"
+                  className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-medium text-black hover:bg-neutral-200"
                 >
                   Open Sign-In Page <ExternalLink className="h-4 w-4" />
                 </a>
               )}
-              <div className="flex items-center gap-2 text-xs text-neutral-400">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Waiting for provider confirmation…
+              <div className="flex items-center gap-2 text-sm text-neutral-400">
+                <Loader2 className="h-4 w-4 animate-spin" /> Waiting for provider confirmation…
               </div>
             </div>
           ) : step?.type === "progress" ? (
@@ -295,7 +295,7 @@ export const ConfigFlowModal: React.FC<ConfigFlowModalProps> = ({ mode, onClose 
           ) : (
             <form id="tunema-flow-form" onSubmit={handleSubmit} className="space-y-4">
               {step?.description && (
-                <p className="text-xs leading-relaxed text-neutral-300">{step.description}</p>
+                <p className="text-sm leading-relaxed text-neutral-300">{step.description}</p>
               )}
 
               {entries
@@ -315,15 +315,15 @@ export const ConfigFlowModal: React.FC<ConfigFlowModalProps> = ({ mode, onClose 
                 <button
                   type="button"
                   onClick={() => setShowAdvanced((v) => !v)}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-400 hover:text-white"
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-neutral-400 hover:text-white"
                 >
-                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  <SlidersHorizontal className="h-4 w-4" />
                   {showAdvanced ? "Hide advanced options" : "Show advanced options"}
                 </button>
               )}
 
               {(error || step?.errors?.base) && (
-                <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300">
+                <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-sm text-red-300">
                   {error || step?.errors?.base}
                 </div>
               )}
@@ -337,7 +337,7 @@ export const ConfigFlowModal: React.FC<ConfigFlowModalProps> = ({ mode, onClose 
             <button
               type="button"
               onClick={handleAbortAndClose}
-              className="rounded-full px-4 py-2 text-xs font-medium text-neutral-300 hover:bg-white/10"
+              className="rounded-full px-4 py-2 text-sm font-medium text-neutral-300 hover:bg-white/10"
             >
               Cancel
             </button>
@@ -345,9 +345,9 @@ export const ConfigFlowModal: React.FC<ConfigFlowModalProps> = ({ mode, onClose 
               type="submit"
               form="tunema-flow-form"
               disabled={submitting}
-              className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2 text-xs font-semibold text-black hover:bg-neutral-200 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2 text-sm font-medium text-black hover:bg-neutral-200 disabled:opacity-50"
             >
-              {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
               {mode.kind === "edit"
                 ? "Save changes"
                 : step?.last_step === false

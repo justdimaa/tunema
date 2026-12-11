@@ -99,11 +99,11 @@ export const VolumeSlider: React.FC<VolumeSliderProps> = ({
         <button
           type="button"
           onClick={() => volumeController.nudge(player, -5)}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-neutral-300 transition hover:bg-white/15 hover:text-white active:scale-95"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-neutral-300 transition hover:bg-white/15 hover:text-white active:scale-95"
           aria-label="Volume down"
           title="Volume -5%"
         >
-          <Minus className="h-3.5 w-3.5" />
+          <Minus className="h-4 w-4" />
         </button>
       )}
 
@@ -124,19 +124,6 @@ export const VolumeSlider: React.FC<VolumeSliderProps> = ({
           compact ? "w-24 sm:w-28" : "w-full min-w-[96px]"
         }`}
       >
-        {/* Floating live pill while dragging */}
-        {view.isDragging && (
-          <div
-            className="pointer-events-none absolute -top-7 z-30 -translate-x-1/2 whitespace-nowrap rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-black shadow-lg"
-            style={{ left: `${effectiveVol}%` }}
-          >
-            {effectiveVol}%
-            {view.commitOnRelease && (
-              <span className="ml-1 font-normal text-neutral-600">· release</span>
-            )}
-          </div>
-        )}
-
         {/* Rail */}
         <div className="relative h-1 w-full overflow-hidden rounded-full bg-white/20 transition-all group-hover:h-1.5">
           <div
@@ -162,25 +149,17 @@ export const VolumeSlider: React.FC<VolumeSliderProps> = ({
         <button
           type="button"
           onClick={() => volumeController.nudge(player, 5)}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-neutral-300 transition hover:bg-white/15 hover:text-white active:scale-95"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-neutral-300 transition hover:bg-white/15 hover:text-white active:scale-95"
           aria-label="Volume up"
           title="Volume +5%"
         >
-          <Plus className="h-3.5 w-3.5" />
+          <Plus className="h-4 w-4" />
         </button>
       )}
 
       {!compact && (
-        <span
-          className="w-9 shrink-0 text-right text-xs tabular-nums text-neutral-400"
-          title={
-            view.isEstimated
-              ? "Remembered volume (this speaker does not report live volume)"
-              : "Current volume"
-          }
-        >
+        <span className="w-10 shrink-0 text-right text-sm tabular-nums text-neutral-300">
           {effectiveVol}%
-          {view.isEstimated && <span className="ml-0.5 text-neutral-500">~</span>}
         </span>
       )}
     </div>

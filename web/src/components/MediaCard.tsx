@@ -3,7 +3,7 @@ import { Disc3, Music, Play, Radio, User } from "lucide-react";
 import { resolveImageUrl } from "../api/maClient";
 import type { MediaItem } from "../api/types";
 import { useStore } from "../store/useStore";
-import { mediaSubtitle, providerBadgeLabel } from "../utils/format";
+import { mediaSubtitle } from "../utils/format";
 
 interface MediaCardProps {
   item: MediaItem;
@@ -92,20 +92,13 @@ export const MediaCard: React.FC<MediaCardProps> = ({ item, size = "md" }) => {
         >
           <Play className="h-5 w-5 translate-x-[1px] fill-current" />
         </button>
-
-        {/* Subtle provider chip on hover */}
-        {!isArtist && item.provider && item.provider !== "library" && (
-          <span className="pointer-events-none absolute left-2 top-2 rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-medium text-neutral-200 opacity-0 backdrop-blur-md transition group-hover:opacity-100">
-            {providerBadgeLabel(item.provider)}
-          </span>
-        )}
       </div>
 
       <div className={`mt-2.5 ${isArtist ? "text-center" : ""}`}>
-        <div className="line-clamp-1 text-sm font-medium text-white group-hover:underline">
+        <div className="line-clamp-1 text-[15px] font-medium text-white group-hover:underline">
           {item.name}
         </div>
-        <div className="mt-0.5 line-clamp-1 text-xs text-neutral-400">
+        <div className="mt-0.5 line-clamp-1 text-sm text-neutral-400">
           {mediaSubtitle(item)}
         </div>
       </div>

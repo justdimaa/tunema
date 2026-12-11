@@ -3,7 +3,7 @@ import { Loader2, Play, Radio, Search as SearchIcon } from "lucide-react";
 import { maClient, resolveImageUrl } from "../api/maClient";
 import type { MediaItem, SearchResults } from "../api/types";
 import { useStore } from "../store/useStore";
-import { mediaSubtitle, providerBadgeLabel } from "../utils/format";
+import { mediaSubtitle } from "../utils/format";
 import { MediaCard } from "../components/MediaCard";
 import { TrackRow } from "../components/TrackRow";
 
@@ -92,7 +92,7 @@ export const SearchPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setLibraryOnly(false)}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+            className={`rounded-lg px-3.5 py-1.5 text-sm font-medium transition ${
               !libraryOnly
                 ? "bg-white text-black"
                 : "bg-white/[0.07] text-neutral-300 hover:bg-white/15"
@@ -103,7 +103,7 @@ export const SearchPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setLibraryOnly(true)}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+            className={`rounded-lg px-3.5 py-1.5 text-sm font-medium transition ${
               libraryOnly
                 ? "bg-white text-black"
                 : "bg-white/[0.07] text-neutral-300 hover:bg-white/15"
@@ -168,13 +168,10 @@ export const SearchPage: React.FC = () => {
                       )}
                     </div>
                     <div className="min-w-0">
-                      <span className="inline-block rounded-md bg-white/12 px-2 py-0.5 text-[10px] font-semibold uppercase text-neutral-200">
-                        {providerBadgeLabel(topResult.provider)}
-                      </span>
-                      <div className="mt-1.5 line-clamp-2 text-xl font-bold text-white">
+                      <div className="line-clamp-2 text-xl font-bold text-white">
                         {topResult.name}
                       </div>
-                      <div className="mt-0.5 truncate text-xs text-neutral-300">
+                      <div className="mt-1 truncate text-sm text-neutral-300">
                         {mediaSubtitle(topResult)}
                       </div>
                     </div>
@@ -186,9 +183,9 @@ export const SearchPage: React.FC = () => {
                         e.stopPropagation();
                         void playMedia(topResult, "play");
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-white px-5 py-2 text-xs font-semibold text-black hover:bg-neutral-200"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-white px-5 py-2 text-sm font-medium text-black hover:bg-neutral-200"
                     >
-                      <Play className="h-3.5 w-3.5 fill-current" /> Play
+                      <Play className="h-4 w-4 fill-current" /> Play
                     </button>
                     <button
                       type="button"
@@ -196,9 +193,9 @@ export const SearchPage: React.FC = () => {
                         e.stopPropagation();
                         void playMedia(topResult, "play", true);
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-white/20 px-4 py-2 text-xs font-semibold text-white hover:bg-white/10"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-white/20 px-4 py-2 text-sm font-medium text-white hover:bg-white/10"
                     >
-                      <Radio className="h-3.5 w-3.5" /> Radio
+                      <Radio className="h-4 w-4" /> Radio
                     </button>
                   </div>
                 </div>

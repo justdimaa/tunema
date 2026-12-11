@@ -80,7 +80,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
           </div>
         </div>
       ) : (
-        <div className="flex w-7 shrink-0 items-center justify-center text-xs tabular-nums text-neutral-400">
+        <div className="flex w-7 shrink-0 items-center justify-center text-sm tabular-nums text-neutral-400">
           {isPlaying ? (
             <EqBars />
           ) : (
@@ -95,7 +95,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
       {/* Title & artist */}
       <div className="min-w-0 flex-1">
         <div
-          className={`truncate text-sm font-medium ${
+          className={`truncate text-[15px] font-medium ${
             isPlaying ? "text-[#ff4e6a]" : "text-white"
           }`}
         >
@@ -104,7 +104,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
             <span className="ml-1.5 font-normal text-neutral-400">({item.version})</span>
           ) : null}
         </div>
-        <div className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-neutral-400">
+        <div className="mt-0.5 flex items-center gap-1.5 truncate text-sm text-neutral-400">
           {item.artists && item.artists.length > 0 ? (
             <span
               onClick={(e) => {
@@ -163,7 +163,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
         </button>
 
         {typeof item.duration === "number" && item.duration > 0 && (
-          <span className="hidden w-10 text-right text-xs tabular-nums text-neutral-400 sm:inline">
+          <span className="hidden w-12 text-right text-sm tabular-nums text-neutral-400 sm:inline">
             {formatTime(item.duration)}
           </span>
         )}
@@ -200,9 +200,9 @@ export const TrackRow: React.FC<TrackRowProps> = ({
                     setMenuOpen(false);
                     void playMedia(item, "next");
                   }}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-neutral-200 hover:bg-white/10"
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm text-neutral-200 hover:bg-white/10"
                 >
-                  <ListStart className="h-3.5 w-3.5" /> Play next
+                  <ListStart className="h-4 w-4" /> Play next
                 </button>
                 <button
                   type="button"
@@ -210,9 +210,9 @@ export const TrackRow: React.FC<TrackRowProps> = ({
                     setMenuOpen(false);
                     void playMedia(item, "add");
                   }}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-neutral-200 hover:bg-white/10"
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm text-neutral-200 hover:bg-white/10"
                 >
-                  <ListEnd className="h-3.5 w-3.5" /> Add to queue
+                  <ListEnd className="h-4 w-4" /> Add to queue
                 </button>
                 <button
                   type="button"
@@ -220,9 +220,9 @@ export const TrackRow: React.FC<TrackRowProps> = ({
                     setMenuOpen(false);
                     void playMedia(item, "play", true);
                   }}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-neutral-200 hover:bg-white/10"
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm text-neutral-200 hover:bg-white/10"
                 >
-                  <Radio className="h-3.5 w-3.5" /> Start radio mix
+                  <Radio className="h-4 w-4" /> Start radio mix
                 </button>
                 <button
                   type="button"
@@ -230,9 +230,9 @@ export const TrackRow: React.FC<TrackRowProps> = ({
                     setMenuOpen(false);
                     void toggleFavorite(item);
                   }}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-neutral-200 hover:bg-white/10"
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm text-neutral-200 hover:bg-white/10"
                 >
-                  <Heart className="h-3.5 w-3.5" />{" "}
+                  <Heart className="h-4 w-4" />{" "}
                   {item.favorite ? "Remove from favorites" : "Add to favorites"}
                 </button>
               </div>

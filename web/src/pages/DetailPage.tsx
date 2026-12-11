@@ -117,9 +117,9 @@ export const DetailPage: React.FC = () => {
       <button
         type="button"
         onClick={goBack}
-        className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] px-3.5 py-1.5 text-xs font-medium text-neutral-300 hover:bg-white/12 hover:text-white"
+        className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] px-4 py-2 text-sm font-medium text-neutral-200 hover:bg-white/12 hover:text-white"
       >
-        <ArrowLeft className="h-3.5 w-3.5" /> Back
+        <ArrowLeft className="h-4 w-4" /> Back
       </button>
 
       {/* Hero header */}
@@ -139,20 +139,17 @@ export const DetailPage: React.FC = () => {
         </div>
 
         <div className="min-w-0 flex-1 text-center sm:text-left">
-          <div className="text-xs font-semibold uppercase tracking-widest text-neutral-400">
-            {detail.mediaType}
-          </div>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white sm:text-5xl">
+          <h1 className="text-3xl font-bold tracking-tight text-white sm:text-5xl">
             {item?.name || "Loading…"}
           </h1>
           {item && (
-            <p className="mt-2 text-sm text-neutral-300">
+            <p className="mt-2.5 text-base text-neutral-300">
               {isArtist ? artistNames(item) || "Artist" : mediaSubtitle(item)}
               {tracks.length > 0 && ` • ${tracks.length} songs`}
             </p>
           )}
           {item?.metadata?.description && (
-            <p className="mt-2 line-clamp-2 max-w-2xl text-xs leading-relaxed text-neutral-400">
+            <p className="mt-2 line-clamp-2 max-w-2xl text-sm leading-relaxed text-neutral-400">
               {item.metadata.description}
             </p>
           )}
@@ -209,9 +206,9 @@ export const DetailPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => void addToLibrary()}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3.5 py-2 text-xs font-medium text-neutral-300 hover:bg-white/10 hover:text-white"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-4 py-2 text-sm font-medium text-neutral-200 hover:bg-white/10 hover:text-white"
               >
-                <Plus className="h-3.5 w-3.5" /> Save to library
+                <Plus className="h-4 w-4" /> Save to library
               </button>
             )}
           </div>
