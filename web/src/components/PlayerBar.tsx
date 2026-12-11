@@ -89,7 +89,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({ variant = "all" }) => {
     <>
       {/* Desktop YT Music bottom player bar */}
       {variant !== "mobile" && (
-      <footer className="relative z-30 hidden h-[74px] shrink-0 border-t border-white/[0.08] bg-[#161616]/95 backdrop-blur-xl lg:flex lg:flex-col">
+      <footer className="liquid-glass-desktop-player relative z-30 hidden h-[74px] shrink-0 lg:flex lg:flex-col">
         {/* Full-width hairline YT Music progress bar along top edge */}
         <div
           onClick={handleSeekClick}

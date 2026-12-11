@@ -73,7 +73,8 @@ export const SearchPage: React.FC = () => {
   );
 
   return (
-    <div className="px-page-safe pt-top-bar pb-mobile-dock mx-auto max-w-[1440px] space-y-7">
+    <div className="px-page-safe pt-top-bar pb-mobile-dock min-h-full">
+      <div className="w-full max-w-[1920px] space-y-7">
       {/* Mobile inline search input + scope toggle */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="relative flex-1 lg:hidden">
@@ -253,6 +254,7 @@ export const SearchPage: React.FC = () => {
           )}
         </div>
       )}
+      </div>
     </div>
   );
 };

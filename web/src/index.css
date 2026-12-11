@@ -150,6 +150,13 @@
     }
   }
 
+  @media (min-width: 1536px) {
+    .px-page-safe {
+      padding-left: calc(2.5rem + var(--safe-left));
+      padding-right: calc(2.5rem + var(--safe-right));
+    }
+  }
+
   .pb-mobile-dock {
     padding-bottom: calc(10.5rem + max(1rem, var(--safe-bottom)));
   }
@@ -164,12 +171,30 @@
     }
 
     .pt-top-bar {
-      padding-top: 5rem;
+      padding-top: 5.5rem;
+    }
+
+    .desktop-floating-sidebar {
+      margin-top: calc(0.75rem + var(--safe-top));
+      margin-left: calc(0.75rem + var(--safe-left));
+      margin-bottom: 0.75rem;
+    }
+  }
+
+  @media (min-width: 1536px) {
+    .pt-top-bar {
+      padding-top: 5.75rem;
+    }
+
+    .desktop-floating-sidebar {
+      margin-top: calc(1rem + var(--safe-top));
+      margin-left: calc(1rem + var(--safe-left));
+      margin-bottom: 1rem;
     }
   }
 }
 
-/* Liquid glass frosted floating controls (mobile pill navbar + mini-player) */
+/* Liquid glass frosted floating controls (mobile pill navbar + mini-player + desktop sidebar) */
 .liquid-glass-bar {
   background: linear-gradient(
     180deg,
@@ -228,15 +253,132 @@
     0 6px 18px rgba(0, 0, 0, 0.34);
 }
 
+.liquid-glass-sidebar {
+  background: linear-gradient(
+    180deg,
+    rgba(46, 46, 58, 0.4) 0%,
+    rgba(18, 18, 24, 0.54) 46%,
+    rgba(12, 12, 16, 0.66) 100%
+  );
+  -webkit-backdrop-filter: blur(28px) saturate(185%) brightness(1.06);
+  backdrop-filter: blur(28px) saturate(185%) brightness(1.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.05),
+    0 18px 42px -12px rgba(0, 0, 0, 0.58);
+}
+
+.liquid-glass-nav-active {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.19) 0%,
+    rgba(255, 255, 255, 0.09) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.28),
+    inset 0 -0.5px 0 0 rgba(255, 255, 255, 0.08),
+    0 4px 12px rgba(0, 0, 0, 0.22);
+}
+
+.liquid-glass-input {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.11) 0%,
+    rgba(255, 255, 255, 0.05) 100%
+  );
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.22),
+    0 6px 20px -4px rgba(0, 0, 0, 0.28);
+}
+
+.liquid-glass-input:focus {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(255, 255, 255, 0.09) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.liquid-glass-desktop-player {
+  background: linear-gradient(
+    180deg,
+    rgba(26, 26, 34, 0.72) 0%,
+    rgba(10, 10, 14, 0.88) 100%
+  );
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.1),
+    0 -10px 30px rgba(0, 0, 0, 0.42);
+}
+
+.sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+}
+
+.sidebar-scroll:hover::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.sidebar-scroll-fade {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 calc(100% - 28px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 calc(100% - 28px),
+    transparent 100%
+  );
+}
+
 .liquid-glass-top-blur {
   background: linear-gradient(
     180deg,
-    rgba(4, 4, 7, 0.82) 0%,
-    rgba(4, 4, 7, 0.56) 66%,
-    rgba(4, 4, 7, 0) 100%
+    rgba(5, 5, 9, 0.76) 0%,
+    rgba(5, 5, 9, 0.48) 66%,
+    rgba(5, 5, 9, 0) 100%
   );
   -webkit-backdrop-filter: blur(24px) saturate(185%);
   backdrop-filter: blur(24px) saturate(185%);
   -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 68%, transparent 100%);
   mask-image: linear-gradient(to bottom, #000 0%, #000 68%, transparent 100%);
+}
+
+@media (min-width: 1024px) {
+  .liquid-glass-top-blur {
+    background: linear-gradient(
+      180deg,
+      rgba(5, 5, 9, 0.56) 0%,
+      rgba(5, 5, 9, 0.32) 66%,
+      rgba(5, 5, 9, 0) 100%
+    );
+    -webkit-mask-image:
+      linear-gradient(to bottom, #000 0%, #000 68%, transparent 100%),
+      linear-gradient(to right, transparent 0%, #000 28px, #000 100%);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(to bottom, #000 0%, #000 68%, transparent 100%),
+      linear-gradient(to right, transparent 0%, #000 28px, #000 100%);
+    mask-composite: intersect;
+  }
 }

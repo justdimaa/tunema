@@ -113,7 +113,8 @@ export const DetailPage: React.FC = () => {
   };
 
   return (
-    <div className="px-page-safe pt-top-bar pb-mobile-dock mx-auto max-w-[1440px] space-y-8">
+    <div className="px-page-safe pt-top-bar pb-mobile-dock min-h-full">
+      <div className="w-full max-w-[1920px] space-y-8">
       <button
         type="button"
         onClick={goBack}
@@ -244,15 +245,16 @@ export const DetailPage: React.FC = () => {
           {albums.length > 0 && (
             <section className="space-y-3">
               <h2 className="text-xl font-bold text-white">Albums &amp; Singles</h2>
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(172px,1fr))]">
                 {albums.map((al) => (
-                  <MediaCard key={al.uri} item={al} size="sm" />
+                  <MediaCard key={al.uri} item={al} fluid />
                 ))}
               </div>
             </section>
           )}
         </div>
       )}
+      </div>
     </div>
   );
 };

@@ -8,15 +8,20 @@ import { mediaSubtitle } from "../utils/format";
 interface MediaCardProps {
   item: MediaItem;
   size?: "sm" | "md";
+  fluid?: boolean;
 }
 
-export const MediaCard: React.FC<MediaCardProps> = ({ item, size = "md" }) => {
+export const MediaCard: React.FC<MediaCardProps> = ({ item, size = "md", fluid = false }) => {
   const playMedia = useStore((s) => s.playMedia);
   const navigate = useStore((s) => s.navigate);
 
   const img = resolveImageUrl(item, 384);
   const isArtist = item.media_type === "artist";
-  const widthClass = size === "sm" ? "w-36 sm:w-40" : "w-40 sm:w-44 md:w-48";
+  const widthClass = fluid
+    ? "w-full"
+    : size === "sm"
+      ? "w-36 sm:w-40"
+      : "w-40 sm:w-44 md:w-48 2xl:w-[208px]";
 
   const handleOpen = () => {
     if (

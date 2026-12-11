@@ -132,11 +132,17 @@ export function paletteGradient(palette: MediaItemPalette | null | undefined): s
   const primary = palette?.primary || palette?.background_dark;
   const accent = palette?.accent || primary;
   if (!primary) {
-    return "radial-gradient(ellipse 80% 60% at 50% 0%, rgba(255, 255, 255, 0.08) 0%, rgba(3, 3, 3, 0) 70%)";
+    return [
+      "radial-gradient(ellipse 84% 62% at 54% 0%, rgba(255, 255, 255, 0.08) 0%, rgba(3, 3, 3, 0) 72%)",
+      "radial-gradient(ellipse 46% 52% at 8% 0%, rgba(255, 255, 255, 0.05) 0%, rgba(3, 3, 3, 0) 68%)",
+    ].join(", ");
   }
   const [r1, g1, b1] = primary;
   const [r2, g2, b2] = accent || primary;
-  return `radial-gradient(ellipse 85% 65% at 50% 0%, rgba(${r1}, ${g1}, ${b1}, 0.52) 0%, rgba(${r2}, ${g2}, ${b2}, 0.16) 45%, rgba(3, 3, 3, 0) 82%)`;
+  return [
+    `radial-gradient(ellipse 86% 64% at 54% 0%, rgba(${r1}, ${g1}, ${b1}, 0.50) 0%, rgba(${r2}, ${g2}, ${b2}, 0.16) 46%, rgba(3, 3, 3, 0) 82%)`,
+    `radial-gradient(ellipse 48% 58% at 8% 0%, rgba(${r2}, ${g2}, ${b2}, 0.30) 0%, rgba(${r1}, ${g1}, ${b1}, 0.10) 48%, rgba(3, 3, 3, 0) 76%)`,
+  ].join(", ");
 }
 
 export function computeElapsed(

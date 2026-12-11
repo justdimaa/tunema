@@ -79,7 +79,8 @@ export const ExplorePage: React.FC = () => {
   };
 
   return (
-    <div className="px-page-safe pt-top-bar pb-mobile-dock mx-auto max-w-[1440px] space-y-8">
+    <div className="px-page-safe pt-top-bar pb-mobile-dock min-h-full">
+      <div className="w-full max-w-[1920px] space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Compass className="h-7 w-7 text-white" />
@@ -141,9 +142,9 @@ export const ExplorePage: React.FC = () => {
           {cards.length > 0 && (
             <section>
               <h2 className="mb-3 text-xl font-bold text-white">Collections</h2>
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(172px,1fr))]">
                 {cards.map((item, idx) => (
-                  <MediaCard key={`${item.uri}-${idx}`} item={item} size="sm" />
+                  <MediaCard key={`${item.uri}-${idx}`} item={item} fluid />
                 ))}
               </div>
             </section>
@@ -170,15 +171,16 @@ export const ExplorePage: React.FC = () => {
                 <Radio className="h-5 w-5 text-neutral-300" />
                 <h2 className="text-xl font-bold text-white">Radio stations</h2>
               </div>
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(172px,1fr))]">
                 {radios.map((r) => (
-                  <MediaCard key={r.uri} item={r} size="sm" />
+                  <MediaCard key={r.uri} item={r} fluid />
                 ))}
               </div>
             </section>
           )}
         </div>
       )}
+      </div>
     </div>
   );
 };

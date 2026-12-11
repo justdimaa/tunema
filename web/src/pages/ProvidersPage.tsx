@@ -161,7 +161,8 @@ export const ProvidersPage: React.FC = () => {
   };
 
   return (
-    <div className="px-page-safe pt-top-bar pb-mobile-dock mx-auto max-w-[1280px] space-y-8">
+    <div className="px-page-safe pt-top-bar pb-mobile-dock min-h-full">
+      <div className="w-full max-w-[1920px] space-y-8">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">Providers</h1>
         <p className="mt-1.5 text-sm text-neutral-400">
@@ -362,6 +363,7 @@ export const ProvidersPage: React.FC = () => {
       </section>
 
       <ConfigFlowModal mode={flowMode} onClose={() => setFlowMode(null)} />
+      </div>
     </div>
   );
 };

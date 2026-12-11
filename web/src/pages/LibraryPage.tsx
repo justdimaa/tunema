@@ -81,7 +81,8 @@ export const LibraryPage: React.FC = () => {
   });
 
   return (
-    <div className="px-page-safe pt-top-bar mx-auto flex h-full max-w-[1440px] flex-col lg:pb-6">
+    <div className="px-page-safe pt-top-bar h-full lg:pb-6">
+      <div className="flex h-full w-full max-w-[1920px] flex-col">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Library className="h-7 w-7 text-white" />
@@ -219,12 +220,13 @@ export const LibraryPage: React.FC = () => {
             })}
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-x-4 gap-y-6 pb-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-6 pb-8 sm:grid-cols-[repeat(auto-fill,minmax(172px,1fr))] 2xl:gap-x-5">
             {items.map((item) => (
-              <MediaCard key={item.uri} item={item} size="sm" />
+              <MediaCard key={item.uri} item={item} fluid />
             ))}
           </div>
         )}
+      </div>
       </div>
     </div>
   );

@@ -14,6 +14,7 @@ import {
 import { maClient } from "../api/maClient";
 import type { MediaItem } from "../api/types";
 import { useStore, type NavTab } from "../store/useStore";
+import { paletteGradient } from "../utils/format";
 import { BrandLogo } from "./BrandLogo";
 import { NowPlayingSheet } from "./NowPlayingSheet";
 import { PlayerBar } from "./PlayerBar";
@@ -32,13 +33,39 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const haNarrow = useStore((s) => s.haNarrow);
   const toasts = useStore((s) => s.toasts);
   const dismissToast = useStore((s) => s.dismissToast);
+  const players = useStore((s) => s.players);
+  const activePlayerId = useStore((s) => s.activePlayerId);
+  const activePalette = activePlayerId ? players[activePlayerId]?.current_media?.palette : null;
 
   const [railCollapsed, setRailCollapsed] = useState(false);
   const [playlists, setPlaylists] = useState<MediaItem[]>([]);
   const [mobileNavHidden, setMobileNavHidden] = useState(false);
   const [topScrolled, setTopScrolled] = useState(false);
+  const [mainScrollbarWidth, setMainScrollbarWidth] = useState(0);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const mainRef = useRef<HTMLElement>(null);
+
+  // Measure <main>'s scrollbar width so the floating desktop header aligns 0px-exact with page content
+  useEffect(() => {
+    const el = mainRef.current;
+    if (!el) return;
+
+    const measure = () => {
+      const sbw = Math.max(0, el.offsetWidth - el.clientWidth);
+      setMainScrollbarWidth((prev) => (prev === sbw ? prev : sbw));
+    };
+
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    const mo = new MutationObserver(measure);
+    mo.observe(el, { childList: true, subtree: true });
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+    };
+  }, [activeTab, detailTarget]);
 
   // Reveal floating mobile pill and reset top-bar scroll state whenever switching views
   useEffect(() => {
@@ -146,16 +173,27 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   };
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-[#030303] text-white">
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        {/* Desktop YouTube Music collapsible left rail */}
+    <div className="relative flex h-full w-full flex-col overflow-hidden bg-[#030303] text-white">
+      {/* Unified app-wide ambient artwork aura flowing seamlessly behind sidebar, header, and content */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-0"
+        style={{ backgroundImage: paletteGradient(activePalette) }}
+      />
+
+      <div className="relative z-10 flex min-h-0 flex-1 overflow-hidden">
+        {/* Desktop floating liquid-glass collapsible left sidebar */}
         <aside
-          className={`pt-safe pl-safe hidden shrink-0 flex-col border-r border-white/[0.08] bg-[#030303] transition-[width] duration-200 lg:flex ${
-            railCollapsed ? "w-[74px]" : "w-[244px]"
+          className={`liquid-glass-sidebar desktop-floating-sidebar hidden shrink-0 flex-col overflow-hidden rounded-[24px] transition-[width] duration-200 lg:flex ${
+            railCollapsed ? "w-[68px]" : "w-[clamp(244px,15.5vw,304px)]"
           }`}
         >
-          {/* Brand header */}
-          <div className="flex h-16 shrink-0 items-center justify-between px-4">
+          {/* Brand header (vertically centered with the floating desktop search bar) */}
+          <div
+            className={`flex h-14 shrink-0 items-center ${
+              railCollapsed ? "justify-center px-2" : "justify-between px-4"
+            }`}
+          >
             <button
               type="button"
               onClick={() => navigate("home")}
@@ -173,7 +211,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
               <button
                 type="button"
                 onClick={() => setRailCollapsed(true)}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-400 hover:bg-white/10 hover:text-white"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-white/60 transition hover:bg-white/10 hover:text-white"
                 title="Collapse sidebar"
                 aria-label="Collapse sidebar"
               >
@@ -187,7 +225,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
               <button
                 type="button"
                 onClick={() => setRailCollapsed(false)}
-                className="flex h-9 w-9 items-center justify-center rounded-full text-neutral-400 hover:bg-white/10 hover:text-white"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-white/65 transition hover:bg-white/10 hover:text-white"
                 title="Expand sidebar"
                 aria-label="Expand sidebar"
               >
@@ -197,7 +235,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
           )}
 
           {/* Primary navigation */}
-          <nav className="shrink-0 space-y-1 px-2.5">
+          <nav className="shrink-0 space-y-1 px-2.5 pt-0.5">
             {navItems.map(({ id, label, icon: Icon }) => {
               const active = activeTab === id;
               return (
@@ -206,12 +244,12 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                   type="button"
                   onClick={() => navigate(id)}
                   title={railCollapsed ? label : undefined}
-                  className={`flex w-full items-center gap-4 rounded-xl px-3 py-2.5 text-[15px] font-medium transition ${
+                  className={`flex w-full items-center gap-3.5 rounded-[14px] px-3 py-2.5 text-[15px] font-medium transition ${
                     railCollapsed ? "justify-center px-0" : ""
                   } ${
                     active
-                      ? "bg-white/[0.12] text-white"
-                      : "text-neutral-200 hover:bg-white/[0.07] hover:text-white"
+                      ? "liquid-glass-nav-active text-white"
+                      : "text-white/75 hover:bg-white/[0.08] hover:text-white"
                   }`}
                 >
                   <Icon className="h-5 w-5 shrink-0" />
@@ -223,8 +261,9 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
 
           {/* Sidebar playlists matching YouTube Music styling */}
           {!railCollapsed && playlists.length > 0 && (
-            <div className="mt-4 flex min-h-0 flex-1 flex-col border-t border-white/[0.08] px-2.5 pt-3">
-              <div className="flex-1 space-y-0.5 overflow-y-auto pb-4">
+            <div className="mt-3 flex min-h-0 flex-1 flex-col">
+              <div className="mx-3 mb-2.5 h-px shrink-0 bg-gradient-to-r from-transparent via-white/[0.12] to-transparent" />
+              <div className="sidebar-scroll sidebar-scroll-fade flex-1 space-y-0.5 overflow-y-auto px-2.5 pb-6">
                 {playlists.map((pl) => {
                   const selected =
                     activeTab === "detail" &&
@@ -242,15 +281,15 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                           fallbackItem: pl,
                         })
                       }
-                      className={`w-full rounded-xl px-3 py-2 text-left transition ${
+                      className={`w-full rounded-[14px] px-3 py-2 text-left transition ${
                         selected
-                          ? "bg-white/[0.12] text-white"
-                          : "text-neutral-200 hover:bg-white/[0.07] hover:text-white"
+                          ? "liquid-glass-nav-active text-white"
+                          : "text-white/80 hover:bg-white/[0.07] hover:text-white"
                       }`}
                     >
                       <div className="truncate text-sm font-medium leading-snug">{pl.name}</div>
                       {pl.owner && (
-                        <div className="mt-0.5 truncate text-[13px] font-normal text-neutral-400">
+                        <div className="mt-0.5 truncate text-[13px] font-normal text-white/45">
                           {pl.owner}
                         </div>
                       )}
@@ -263,11 +302,12 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
 
           {/* Sign out footer (only when using per-browser login) */}
           {!railCollapsed && !maClient.bootstrap?.hasServerToken && (
-            <div className="mt-auto border-t border-white/[0.07] px-2.5 py-2.5">
+            <div className="mt-auto px-2.5 pb-2.5 pt-1">
+              <div className="mx-1 mb-2 h-px bg-gradient-to-r from-transparent via-white/[0.1] to-transparent" />
               <button
                 type="button"
                 onClick={() => maClient.logout()}
-                className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-neutral-400 transition hover:bg-white/[0.07] hover:text-white"
+                className="flex w-full items-center gap-3 rounded-[14px] px-3 py-2 text-sm font-medium text-white/60 transition hover:bg-white/[0.08] hover:text-white"
               >
                 <LogOut className="h-4 w-4" />
                 <span>Sign out</span>
@@ -278,8 +318,8 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
 
         {/* Main Column */}
         <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
-          {/* Frameless Floating Top Bar (transparent over ambient gradient at top, progressive frosted blur on scroll) */}
-          <header className="pt-safe pl-safe pr-safe pointer-events-none absolute inset-x-0 top-0 z-20">
+          {/* Frameless Floating Top Bar (aligned to the exact page content grid) */}
+          <header className="pt-safe pointer-events-none absolute inset-x-0 top-0 z-20">
             {/* Feathered progressive glass blur that fades in smoothly when scrolling */}
             <div
               aria-hidden="true"
@@ -288,69 +328,78 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
               }`}
             />
 
-            <div className="relative flex h-14 items-center justify-between gap-3 px-4 sm:px-8 lg:h-16">
-              <div className="pointer-events-auto flex items-center gap-2.5 lg:hidden">
-                {haNarrow && (
-                  <button
-                    type="button"
-                    onClick={requestHaSidebarToggle}
-                    className="liquid-glass-orb flex h-10 w-10 items-center justify-center rounded-full text-white/90 transition hover:text-white active:scale-95"
-                    aria-label="Home Assistant menu"
-                  >
-                    <Menu className="h-[19px] w-[19px]" />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => navigate("home")}
-                  className="flex items-center gap-2 drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]"
-                >
-                  <BrandLogo className="h-7 w-7 shrink-0" />
-                  <span className="text-lg font-bold tracking-tight text-white">TuneMA</span>
-                </button>
-              </div>
-
-              {/* Desktop translucent glass search bar */}
-              <div className="pointer-events-auto hidden max-w-xl flex-1 lg:block">
-                <div className="relative">
-                  <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/60" />
-                  <input
-                    ref={searchInputRef}
-                    type="search"
-                    value={searchQuery}
-                    onFocus={() => {
-                      if (activeTab !== "search") navigate("search");
-                    }}
-                    onChange={(e) => {
-                      setSearchQuery(e.target.value);
-                      if (activeTab !== "search") navigate("search");
-                    }}
-                    placeholder="Search songs, albums, artists, podcasts"
-                    className="w-full rounded-full border border-white/14 bg-white/[0.08] py-2.5 pl-11 pr-10 text-sm text-white placeholder-white/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] backdrop-blur-xl outline-none transition focus:border-white/30 focus:bg-white/[0.13]"
-                  />
-                  {searchQuery && (
+            <div
+              className="relative"
+              style={
+                mainScrollbarWidth > 0 ? { paddingRight: `${mainScrollbarWidth}px` } : undefined
+              }
+            >
+              <div className="px-page-safe lg:pt-3 2xl:pt-4">
+                <div className="flex h-14 w-full max-w-[1920px] items-center justify-between gap-3">
+                  <div className="pointer-events-auto flex items-center gap-2.5 lg:hidden">
+                    {haNarrow && (
+                      <button
+                        type="button"
+                        onClick={requestHaSidebarToggle}
+                        className="liquid-glass-orb flex h-10 w-10 items-center justify-center rounded-full text-white/90 transition hover:text-white active:scale-95"
+                        aria-label="Home Assistant menu"
+                      >
+                        <Menu className="h-[19px] w-[19px]" />
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => setSearchQuery("")}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-neutral-300 hover:text-white"
-                      aria-label="Clear search"
+                      onClick={() => navigate("home")}
+                      className="flex items-center gap-2 drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]"
                     >
-                      <X className="h-4 w-4" />
+                      <BrandLogo className="h-7 w-7 shrink-0" />
+                      <span className="text-lg font-bold tracking-tight text-white">TuneMA</span>
                     </button>
-                  )}
-                </div>
-              </div>
+                  </div>
 
-              {/* Mobile floating glass search orb (speaker selector lives once in PlayerBar) */}
-              <div className="pointer-events-auto flex items-center gap-1.5 lg:hidden">
-                <button
-                  type="button"
-                  onClick={() => navigate("search")}
-                  className="liquid-glass-orb flex h-10 w-10 items-center justify-center rounded-full text-white/90 transition hover:text-white active:scale-95"
-                  aria-label="Search"
-                >
-                  <Search className="h-[19px] w-[19px]" />
-                </button>
+                  {/* Desktop translucent liquid-glass search bar aligned with page content */}
+                  <div className="pointer-events-auto hidden max-w-xl flex-1 lg:block 2xl:max-w-[640px]">
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/60" />
+                      <input
+                        ref={searchInputRef}
+                        type="search"
+                        value={searchQuery}
+                        onFocus={() => {
+                          if (activeTab !== "search") navigate("search");
+                        }}
+                        onChange={(e) => {
+                          setSearchQuery(e.target.value);
+                          if (activeTab !== "search") navigate("search");
+                        }}
+                        placeholder="Search songs, albums, artists, podcasts"
+                        className="liquid-glass-input w-full rounded-full py-2.5 pl-11 pr-10 text-sm text-white placeholder-white/50 outline-none transition"
+                      />
+                      {searchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setSearchQuery("")}
+                          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-neutral-300 hover:text-white"
+                          aria-label="Clear search"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Mobile floating glass search orb (speaker selector lives once in PlayerBar) */}
+                  <div className="pointer-events-auto flex items-center gap-1.5 lg:hidden">
+                    <button
+                      type="button"
+                      onClick={() => navigate("search")}
+                      className="liquid-glass-orb flex h-10 w-10 items-center justify-center rounded-full text-white/90 transition hover:text-white active:scale-95"
+                      aria-label="Search"
+                    >
+                      <Search className="h-[19px] w-[19px]" />
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           </header>

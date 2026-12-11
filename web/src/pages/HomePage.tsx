@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Plus, RefreshCw, Sparkles } from "lucide-react";
 import type { MediaItem, RecommendationFolder } from "../api/types";
 import { useStore } from "../store/useStore";
-import { paletteGradient, providerBadgeLabel } from "../utils/format";
+import { providerBadgeLabel } from "../utils/format";
 import { MediaCard } from "../components/MediaCard";
 import { TrackRow } from "../components/TrackRow";
 
@@ -124,7 +124,7 @@ export const HomePage: React.FC = () => {
         if (item.media_type === "track" && !seen.has(item.uri)) {
           seen.add(item.uri);
           tracks.push(item);
-          if (tracks.length >= 16) return tracks;
+          if (tracks.length >= 20) return tracks;
         }
       }
     }
@@ -137,11 +137,8 @@ export const HomePage: React.FC = () => {
   const playMedia = useStore((s) => s.playMedia);
 
   return (
-    <div
-      className="px-page-safe pt-top-bar pb-mobile-dock min-h-full"
-      style={{ backgroundImage: paletteGradient(activePlayer?.current_media?.palette) }}
-    >
-      <div className="mx-auto max-w-[1440px] space-y-8">
+    <div className="px-page-safe pt-top-bar pb-mobile-dock min-h-full">
+      <div className="w-full max-w-[1920px] space-y-8">
         {/* YT Music horizontal filter chips */}
         <div className="flex items-center justify-between gap-3">
           <div className="no-scrollbar flex items-center gap-2 overflow-x-auto py-0.5">
@@ -222,11 +219,11 @@ export const HomePage: React.FC = () => {
               Quick picks
             </h2>
 
-            <div className="no-scrollbar -mx-4 flex gap-4 overflow-x-auto px-4 pb-1 sm:-mx-0 sm:px-0">
+            <div className="no-scrollbar -mx-4 flex gap-4 overflow-x-auto px-1.5 pb-1 sm:-mx-2.5 sm:px-0">
               {Array.from({ length: Math.ceil(quickPicks.length / 4) }).map((_, colIdx) => (
                 <div
                   key={colIdx}
-                  className="w-[84vw] max-w-[380px] shrink-0 space-y-1 sm:w-[360px]"
+                  className="w-[84vw] max-w-[440px] shrink-0 space-y-1 sm:w-[360px] 2xl:w-[396px] 2xl:min-w-[380px] 2xl:flex-1"
                 >
                   {quickPicks.slice(colIdx * 4, colIdx * 4 + 4).map((track) => (
                     <TrackRow
