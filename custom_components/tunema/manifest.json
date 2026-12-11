@@ -2,6 +2,10 @@
   "domain": "tunema",
   "name": "TuneMA",
   "after_dependencies": ["music_assistant"],
+  "categories": [
+    "media_entertainment.music_radio_services",
+    "media_entertainment.speakers_audio"
+  ],
   "codeowners": ["@justdimaa"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
