@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "tunema"
-VERSION = "0.1.6"
+VERSION = "0.1.7"
 
 CONF_MA_URL = "ma_url"
 CONF_MA_TOKEN = "ma_token"
