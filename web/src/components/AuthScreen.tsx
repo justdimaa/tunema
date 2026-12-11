@@ -29,7 +29,7 @@ export const AuthScreen: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-[#030303] px-4">
+    <div className="flex h-full w-full items-center justify-center overflow-y-auto bg-[#030303] px-4 pb-[calc(1.5rem+var(--safe-bottom))] pt-[calc(1.5rem+var(--safe-top))]">
       <div className="w-full max-w-sm rounded-3xl border border-white/10 bg-[#121212] p-7 shadow-2xl">
         <div className="mb-6 flex items-center gap-3">
           <BrandLogo className="h-11 w-11 shrink-0 drop-shadow-[0_0_16px_rgba(229,25,124,0.4)]" />

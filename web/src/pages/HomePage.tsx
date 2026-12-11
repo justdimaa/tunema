@@ -138,7 +138,7 @@ export const HomePage: React.FC = () => {
 
   return (
     <div
-      className="min-h-full px-4 pb-10 pt-4 sm:px-8 sm:pt-6"
+      className="px-page-safe min-h-full pb-10 pt-4 sm:pt-6"
       style={{ backgroundImage: paletteGradient(activePlayer?.current_media?.palette) }}
     >
       <div className="mx-auto max-w-[1440px] space-y-8">

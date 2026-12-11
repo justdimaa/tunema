@@ -81,7 +81,7 @@ export const LibraryPage: React.FC = () => {
   });
 
   return (
-    <div className="mx-auto flex h-full max-w-[1440px] flex-col px-4 pb-6 pt-5 sm:px-8">
+    <div className="px-page-safe mx-auto flex h-full max-w-[1440px] flex-col pb-6 pt-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Library className="h-7 w-7 text-white" />

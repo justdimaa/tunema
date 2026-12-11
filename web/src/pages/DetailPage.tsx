@@ -113,7 +113,7 @@ export const DetailPage: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-8 px-4 pb-12 pt-4 sm:px-8">
+    <div className="px-page-safe mx-auto max-w-[1440px] space-y-8 pb-12 pt-4">
       <button
         type="button"
         onClick={goBack}

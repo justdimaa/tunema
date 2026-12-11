@@ -257,69 +257,71 @@ export const PlayerBar: React.FC = () => {
       </footer>
 
       {/* Mobile sticky mini-player (sits directly above mobile bottom nav) */}
-      <div className="relative z-20 mx-2 mb-1.5 overflow-hidden rounded-2xl border border-white/10 bg-[#1a1a1a]/95 shadow-2xl backdrop-blur-xl lg:hidden">
-        <div
-          onClick={() => setNowPlayingOpen(true)}
-          className="flex cursor-pointer items-center gap-3 px-3 py-2"
-        >
-          <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-[#262626]">
-            {art ? (
-              <img src={art} alt="" className="h-full w-full object-cover" />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center text-neutral-500">
-                <Music className="h-4 w-4" />
-              </div>
-            )}
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-[15px] font-medium text-white">{title}</div>
-            <div className="flex items-center gap-1.5 truncate text-sm text-neutral-400">
-              <span className="truncate">{artist}</span>
-              {hasPlayableTarget && artist !== speakerLabel && (
-                <>
-                  <span className="text-neutral-600">·</span>
-                  <span className="shrink-0 text-neutral-300">{speakerLabel}</span>
-                </>
+      <div className="pl-safe pr-safe relative z-20 shrink-0 lg:hidden">
+        <div className="mx-2 mb-1.5 overflow-hidden rounded-2xl border border-white/10 bg-[#1a1a1a]/95 shadow-2xl backdrop-blur-xl">
+          <div
+            onClick={() => setNowPlayingOpen(true)}
+            className="flex cursor-pointer items-center gap-3 px-3 py-2"
+          >
+            <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-[#262626]">
+              {art ? (
+                <img src={art} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center text-neutral-500">
+                  <Music className="h-4 w-4" />
+                </div>
               )}
             </div>
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-[15px] font-medium text-white">{title}</div>
+              <div className="flex items-center gap-1.5 truncate text-sm text-neutral-400">
+                <span className="truncate">{artist}</span>
+                {hasPlayableTarget && artist !== speakerLabel && (
+                  <>
+                    <span className="text-neutral-600">·</span>
+                    <span className="shrink-0 text-neutral-300">{speakerLabel}</span>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setSpeakerPickerOpen(true);
+              }}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-neutral-300 active:bg-white/10"
+              aria-label="Switch speaker"
+            >
+              {isLocal ? <Laptop className="h-4 w-4" /> : <Speaker className="h-4 w-4" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                void togglePlayPause();
+              }}
+              disabled={!hasPlayableTarget}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-black active:scale-95 disabled:opacity-40"
+              aria-label={isPlaying ? "Pause" : "Play"}
+            >
+              {isPlaying ? (
+                <Pause className="h-4 w-4 fill-current" />
+              ) : (
+                <Play className="h-4 w-4 translate-x-[0.5px] fill-current" />
+              )}
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setSpeakerPickerOpen(true);
-            }}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-neutral-300 active:bg-white/10"
-            aria-label="Switch speaker"
-          >
-            {isLocal ? <Laptop className="h-4 w-4" /> : <Speaker className="h-4 w-4" />}
-          </button>
-
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              void togglePlayPause();
-            }}
-            disabled={!hasPlayableTarget}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-black active:scale-95 disabled:opacity-40"
-            aria-label={isPlaying ? "Pause" : "Play"}
-          >
-            {isPlaying ? (
-              <Pause className="h-4 w-4 fill-current" />
-            ) : (
-              <Play className="h-4 w-4 translate-x-[0.5px] fill-current" />
-            )}
-          </button>
-        </div>
-
-        {/* Hairline bottom progress bar */}
-        <div className="h-[2px] w-full bg-white/10">
-          <div
-            className="h-full bg-gradient-to-r from-[#ff1744] via-[#e5197c] to-[#9b3bff]"
-            style={{ width: `${progressPct}%` }}
-          />
+          {/* Hairline bottom progress bar */}
+          <div className="h-[2px] w-full bg-white/10">
+            <div
+              className="h-full bg-gradient-to-r from-[#ff1744] via-[#e5197c] to-[#9b3bff]"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
         </div>
       </div>
     </>

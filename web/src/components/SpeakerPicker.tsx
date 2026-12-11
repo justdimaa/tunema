@@ -137,7 +137,7 @@ export const SpeakerPicker: React.FC = () => {
         </div>
 
         {/* Content */}
-        <div className="flex-1 space-y-5 overflow-y-auto p-4 pb-safe">
+        <div className="flex-1 space-y-5 overflow-y-auto p-4 pb-[calc(1rem+var(--safe-bottom))] lg:pb-4">
           {/* This Device (Browser Audio — always directly selectable, auto-connects on select or play) */}
           {localId && (
             <div className="space-y-2.5">

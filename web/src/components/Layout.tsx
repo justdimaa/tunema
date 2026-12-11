@@ -82,11 +82,11 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   };
 
   return (
-    <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#030303] text-white">
+    <div className="flex h-full w-full flex-col overflow-hidden bg-[#030303] text-white">
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* Desktop YouTube Music collapsible left rail */}
         <aside
-          className={`hidden shrink-0 flex-col border-r border-white/[0.08] bg-[#030303] transition-[width] duration-200 lg:flex ${
+          className={`pt-safe pl-safe hidden shrink-0 flex-col border-r border-white/[0.08] bg-[#030303] transition-[width] duration-200 lg:flex ${
             railCollapsed ? "w-[74px]" : "w-[244px]"
           }`}
         >
@@ -215,69 +215,71 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         {/* Main Column */}
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           {/* Sticky Top Bar */}
-          <header className="pt-safe z-20 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-white/[0.06] bg-[#030303]/85 px-4 backdrop-blur-xl sm:px-8">
-            <div className="flex items-center gap-2 lg:hidden">
-              {haNarrow && (
-                <button
-                  type="button"
-                  onClick={requestHaSidebarToggle}
-                  className="flex h-9 w-9 items-center justify-center rounded-full text-neutral-300 hover:bg-white/10"
-                  aria-label="Home Assistant menu"
-                >
-                  <Menu className="h-5 w-5" />
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => navigate("home")}
-                className="flex items-center gap-2"
-              >
-                <BrandLogo className="h-7 w-7 shrink-0" />
-                <span className="text-lg font-bold tracking-tight">TuneMA</span>
-              </button>
-            </div>
-
-            {/* Desktop YouTube Music search bar */}
-            <div className="hidden max-w-xl flex-1 lg:block">
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
-                <input
-                  ref={searchInputRef}
-                  type="search"
-                  value={searchQuery}
-                  onFocus={() => {
-                    if (activeTab !== "search") navigate("search");
-                  }}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    if (activeTab !== "search") navigate("search");
-                  }}
-                  placeholder="Search songs, albums, artists, podcasts"
-                  className="w-full rounded-xl border border-white/12 bg-[#161616] py-2.5 pl-11 pr-10 text-sm text-white placeholder-neutral-400 outline-none transition focus:border-white/30 focus:bg-[#1e1e1e]"
-                />
-                {searchQuery && (
+          <header className="pt-safe pl-safe pr-safe z-20 shrink-0 border-b border-white/[0.06] bg-[#030303]/85 backdrop-blur-xl">
+            <div className="flex h-14 items-center justify-between gap-3 px-4 sm:px-8 lg:h-16">
+              <div className="flex items-center gap-2 lg:hidden">
+                {haNarrow && (
                   <button
                     type="button"
-                    onClick={() => setSearchQuery("")}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-white"
-                    aria-label="Clear search"
+                    onClick={requestHaSidebarToggle}
+                    className="flex h-9 w-9 items-center justify-center rounded-full text-neutral-300 hover:bg-white/10"
+                    aria-label="Home Assistant menu"
                   >
-                    <X className="h-4 w-4" />
+                    <Menu className="h-5 w-5" />
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => navigate("home")}
+                  className="flex items-center gap-2"
+                >
+                  <BrandLogo className="h-7 w-7 shrink-0" />
+                  <span className="text-lg font-bold tracking-tight">TuneMA</span>
+                </button>
               </div>
-            </div>
 
-            {/* Mobile search quick action (speaker selector lives once in PlayerBar) */}
-            <div className="flex items-center gap-1.5 lg:hidden">
-              <button
-                type="button"
-                onClick={() => navigate("search")}
-                className="flex h-9 w-9 items-center justify-center rounded-full text-neutral-300 hover:bg-white/10 hover:text-white"
-                aria-label="Search"
-              >
-                <Search className="h-5 w-5" />
-              </button>
+              {/* Desktop YouTube Music search bar */}
+              <div className="hidden max-w-xl flex-1 lg:block">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+                  <input
+                    ref={searchInputRef}
+                    type="search"
+                    value={searchQuery}
+                    onFocus={() => {
+                      if (activeTab !== "search") navigate("search");
+                    }}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      if (activeTab !== "search") navigate("search");
+                    }}
+                    placeholder="Search songs, albums, artists, podcasts"
+                    className="w-full rounded-xl border border-white/12 bg-[#161616] py-2.5 pl-11 pr-10 text-sm text-white placeholder-neutral-400 outline-none transition focus:border-white/30 focus:bg-[#1e1e1e]"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery("")}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-white"
+                      aria-label="Clear search"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Mobile search quick action (speaker selector lives once in PlayerBar) */}
+              <div className="flex items-center gap-1.5 lg:hidden">
+                <button
+                  type="button"
+                  onClick={() => navigate("search")}
+                  className="flex h-9 w-9 items-center justify-center rounded-full text-neutral-300 hover:bg-white/10 hover:text-white"
+                  aria-label="Search"
+                >
+                  <Search className="h-5 w-5" />
+                </button>
+              </div>
             </div>
           </header>
 
@@ -290,23 +292,25 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
       <PlayerBar />
 
       {/* Mobile bottom tab navigation */}
-      <nav className="pb-safe z-20 grid grid-cols-4 border-t border-white/[0.08] bg-[#0d0d0d]/95 backdrop-blur-xl lg:hidden">
-        {navItems.map(({ id, label, icon: Icon }) => {
-          const active = activeTab === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => navigate(id)}
-              className={`flex flex-col items-center justify-center gap-1 py-2.5 text-xs font-medium transition ${
-                active ? "text-white" : "text-neutral-400"
-              }`}
-            >
-              <Icon className="h-5 w-5" />
-              <span>{label}</span>
-            </button>
-          );
-        })}
+      <nav className="pb-safe pl-safe pr-safe z-20 shrink-0 border-t border-white/[0.08] bg-[#0d0d0d]/95 backdrop-blur-xl lg:hidden">
+        <div className="grid grid-cols-4">
+          {navItems.map(({ id, label, icon: Icon }) => {
+            const active = activeTab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => navigate(id)}
+                className={`flex flex-col items-center justify-center gap-1 py-2 text-xs font-medium transition ${
+                  active ? "text-white" : "text-neutral-400"
+                }`}
+              >
+                <Icon className="h-5 w-5" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
       </nav>
 
       {/* Fullscreen Now Playing + Speaker Switcher */}
@@ -315,7 +319,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
 
       {/* Toasts */}
       {toasts.length > 0 && (
-        <div className="pointer-events-none fixed bottom-24 right-4 z-50 flex flex-col gap-2">
+        <div className="pointer-events-none fixed bottom-[calc(6rem+var(--safe-bottom))] right-[calc(1rem+var(--safe-right))] z-50 flex flex-col gap-2">
           {toasts.map((t) => (
             <div
               key={t.id}

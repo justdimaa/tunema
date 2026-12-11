@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import logging
 from pathlib import Path
 from typing import Any
@@ -119,16 +120,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         sessions=domain_data[_DATA_KEY_SESSIONS],
     )
 
-    await panel_custom.async_register_panel(
-        hass,
-        webcomponent_name=PANEL_COMPONENT_NAME,
-        frontend_url_path=DEFAULT_PANEL_PATH,
-        sidebar_title=sidebar_title,
-        sidebar_icon=sidebar_icon,
-        module_url=f"{PANEL_STATIC_URL}/tunema-panel.js?v={VERSION}",
-        embed_iframe=False,
-        require_admin=False,
-    )
+    register_kwargs: dict[str, Any] = {
+        "webcomponent_name": PANEL_COMPONENT_NAME,
+        "frontend_url_path": DEFAULT_PANEL_PATH,
+        "sidebar_title": sidebar_title,
+        "sidebar_icon": sidebar_icon,
+        "module_url": f"{PANEL_STATIC_URL}/tunema-panel.js?v={VERSION}",
+        "embed_iframe": False,
+        "require_admin": False,
+    }
+    if "handle_safe_area" in inspect.signature(panel_custom.async_register_panel).parameters:
+        register_kwargs["handle_safe_area"] = True
+
+    await panel_custom.async_register_panel(hass, **register_kwargs)
 
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     _LOGGER.info("TuneMA sidebar panel '%s' connected to %s", sidebar_title, ma_url)

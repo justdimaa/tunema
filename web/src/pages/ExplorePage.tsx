@@ -79,7 +79,7 @@ export const ExplorePage: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-8 px-4 pb-10 pt-5 sm:px-8">
+    <div className="px-page-safe mx-auto max-w-[1440px] space-y-8 pb-10 pt-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Compass className="h-7 w-7 text-white" />

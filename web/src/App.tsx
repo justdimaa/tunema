@@ -26,6 +26,18 @@ export const App: React.FC = () => {
       if (event.origin !== window.location.origin || !event.data) return;
       if (event.data.type === "tunema:ha-narrow") {
         setHaNarrow(Boolean(event.data.narrow));
+      } else if (event.data.type === "tunema:safe-area" && event.data.insets) {
+        const root = document.documentElement;
+        const insets = event.data.insets as Record<string, string | null | undefined>;
+        for (const edge of ["top", "bottom", "left", "right"] as const) {
+          const prop = `--tunema-safe-${edge}`;
+          const val = insets[edge];
+          if (typeof val === "string" && val.length > 0) {
+            root.style.setProperty(prop, val);
+          } else if (val === null) {
+            root.style.removeProperty(prop);
+          }
+        }
       }
     };
     window.addEventListener("message", onMessage);
@@ -45,7 +57,7 @@ export const App: React.FC = () => {
 
   if (connection !== "ready") {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-[#030303] px-4 text-center">
+      <div className="pt-safe pb-safe flex h-full w-full flex-col items-center justify-center gap-4 bg-[#030303] px-4 text-center">
         <BrandLogo className="h-14 w-14 drop-shadow-[0_0_24px_rgba(229,25,124,0.45)]" />
         <div className="flex items-center gap-2 text-sm font-medium text-neutral-200">
           <Loader2 className="h-4 w-4 animate-spin" />

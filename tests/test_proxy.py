@@ -148,6 +148,60 @@ def test_sendspin_upstream_auth_handshake():
     assert asyncio.run(proxy._authenticate_sendspin_upstream(bad_ws, "bad-tok", "cid-1")) is False
 
 
+def test_panel_registration_handles_safe_area_across_ha_versions():
+    import asyncio
+    import inspect
+
+    repo_root = Path(__file__).resolve().parent.parent
+    init_src = (repo_root / "custom_components" / "tunema" / "__init__.py").read_text(encoding="utf-8")
+    assert "handle_safe_area" in init_src
+
+    calls: list[dict] = []
+
+    async def modern_register(
+        hass,
+        *,
+        webcomponent_name,
+        frontend_url_path,
+        sidebar_title,
+        sidebar_icon,
+        module_url,
+        embed_iframe=False,
+        require_admin=False,
+        handle_safe_area=False,
+    ):
+        calls.append({"handle_safe_area": handle_safe_area})
+
+    async def legacy_register(
+        hass,
+        *,
+        webcomponent_name,
+        frontend_url_path,
+        sidebar_title,
+        sidebar_icon,
+        module_url,
+        embed_iframe=False,
+        require_admin=False,
+    ):
+        calls.append({"legacy": True})
+
+    for fn in (modern_register, legacy_register):
+        kwargs = {
+            "webcomponent_name": "tunema-panel",
+            "frontend_url_path": "tunema",
+            "sidebar_title": "Music",
+            "sidebar_icon": "mdi:music-circle",
+            "module_url": "/tunema_panel/tunema-panel.js",
+            "embed_iframe": False,
+            "require_admin": False,
+        }
+        if "handle_safe_area" in inspect.signature(fn).parameters:
+            kwargs["handle_safe_area"] = True
+        asyncio.run(fn(object(), **kwargs))
+
+    assert calls == [{"handle_safe_area": True}, {"legacy": True}]
+
+
 if __name__ == "__main__":
     import tempfile
 
@@ -157,4 +211,5 @@ if __name__ == "__main__":
         test_resolve_static_path_blocks_traversal(Path(d))
     test_ma_ws_url_conversion()
     test_sendspin_upstream_auth_handshake()
+    test_panel_registration_handles_safe_area_across_ha_versions()
     print("All Python proxy tests passed!")

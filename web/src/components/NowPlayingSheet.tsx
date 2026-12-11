@@ -154,7 +154,7 @@ export const NowPlayingSheet: React.FC = () => {
       style={{ backgroundImage: paletteGradient(player?.current_media?.palette) }}
     >
       {/* Top bar */}
-      <div className="pt-safe flex items-center justify-between px-4 py-3 lg:px-8">
+      <div className="flex shrink-0 items-center justify-between pb-3 pl-[calc(1rem+var(--safe-left))] pr-[calc(1rem+var(--safe-right))] pt-[calc(0.75rem+var(--safe-top))] lg:pl-8 lg:pr-8 lg:pt-3">
         <button
           type="button"
           onClick={() => setOpen(false)}
@@ -183,7 +183,7 @@ export const NowPlayingSheet: React.FC = () => {
       </div>
 
       {/* Main split body */}
-      <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col gap-6 overflow-y-auto px-5 pb-6 lg:grid lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-12 lg:overflow-hidden lg:px-10">
+      <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col gap-6 overflow-y-auto pb-[calc(1.5rem+var(--safe-bottom))] pl-[calc(1.25rem+var(--safe-left))] pr-[calc(1.25rem+var(--safe-right))] lg:grid lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-12 lg:overflow-hidden lg:pb-6 lg:pl-10 lg:pr-10">
         {/* Left: Artwork + Mobile Controls */}
         <div className="flex flex-col items-center">
           <div className="aspect-square w-full max-w-[340px] overflow-hidden rounded-2xl bg-[#181818] shadow-[0_24px_80px_rgba(0,0,0,0.65)] lg:max-w-[430px]">

@@ -333,7 +333,7 @@ export const ConfigFlowModal: React.FC<ConfigFlowModalProps> = ({ mode, onClose 
 
         {/* Footer for form / edit modes */}
         {!loading && (!step || step.type === "form") && (
-          <div className="flex items-center justify-end gap-2 border-t border-white/[0.08] px-5 py-3.5 pb-safe">
+          <div className="flex items-center justify-end gap-2 border-t border-white/[0.08] px-5 pt-3.5 pb-[calc(0.875rem+var(--safe-bottom))] sm:pb-3.5">
             <button
               type="button"
               onClick={handleAbortAndClose}
