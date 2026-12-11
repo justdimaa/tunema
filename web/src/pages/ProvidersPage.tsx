@@ -161,7 +161,7 @@ export const ProvidersPage: React.FC = () => {
   };
 
   return (
-    <div className="px-page-safe mx-auto max-w-[1280px] space-y-8 pb-12 pt-5">
+    <div className="px-page-safe pt-top-bar pb-mobile-dock mx-auto max-w-[1280px] space-y-8">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">Providers</h1>
         <p className="mt-1.5 text-sm text-neutral-400">

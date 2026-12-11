@@ -81,7 +81,7 @@ export const LibraryPage: React.FC = () => {
   });
 
   return (
-    <div className="px-page-safe mx-auto flex h-full max-w-[1440px] flex-col pb-6 pt-5">
+    <div className="px-page-safe pt-top-bar mx-auto flex h-full max-w-[1440px] flex-col lg:pb-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Library className="h-7 w-7 text-white" />
@@ -177,7 +177,7 @@ export const LibraryPage: React.FC = () => {
         )}
 
       {/* Body */}
-      <div ref={scrollParentRef} className="mt-4 min-h-0 flex-1 overflow-y-auto">
+      <div ref={scrollParentRef} className="pb-mobile-dock mt-4 min-h-0 flex-1 overflow-y-auto lg:pb-0">
         {loading ? (
           <div className="flex items-center justify-center py-16 text-neutral-400">
             <Loader2 className="h-6 w-6 animate-spin" />

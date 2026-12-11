@@ -35,7 +35,70 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
 
   const [railCollapsed, setRailCollapsed] = useState(false);
   const [playlists, setPlaylists] = useState<MediaItem[]>([]);
+  const [mobileNavHidden, setMobileNavHidden] = useState(false);
+  const [topScrolled, setTopScrolled] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+
+  // Reveal floating mobile pill and reset top-bar scroll state whenever switching views
+  useEffect(() => {
+    setMobileNavHidden(false);
+    setTopScrolled((mainRef.current?.scrollTop ?? 0) > 10);
+  }, [activeTab, detailTarget]);
+
+  // Auto-hide mobile floating pill on scroll down; reveal immediately on scroll up;
+  // track main scroll depth for progressive top-bar blur
+  useEffect(() => {
+    const container = mainRef.current;
+    if (!container) return;
+
+    const lastTopByEl = new WeakMap<HTMLElement, number>();
+    let accum = 0;
+
+    const onScroll = (e: Event) => {
+      const el = e.target as HTMLElement | null;
+      if (!el) return;
+
+      if (el === container) {
+        setTopScrolled(el.scrollTop > 10);
+      }
+
+      if (el.scrollHeight <= el.clientHeight + 24) return;
+      const top = el.scrollTop;
+      const prev = lastTopByEl.get(el);
+      lastTopByEl.set(el, top);
+      if (prev === undefined) return;
+
+      const delta = top - prev;
+      if (delta === 0) return;
+
+      if (top <= 16) {
+        accum = 0;
+        setMobileNavHidden(false);
+        return;
+      }
+
+      if (top + el.clientHeight >= el.scrollHeight - 12) {
+        return;
+      }
+
+      if ((delta > 0 && accum < 0) || (delta < 0 && accum > 0)) {
+        accum = 0;
+      }
+      accum += delta;
+
+      if (accum >= 24) {
+        setMobileNavHidden(true);
+        accum = 0;
+      } else if (accum <= -12) {
+        setMobileNavHidden(false);
+        accum = 0;
+      }
+    };
+
+    container.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => container.removeEventListener("scroll", onScroll, { capture: true });
+  }, []);
 
   // Load sidebar playlists once ready
   useEffect(() => {
@@ -72,6 +135,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
     { id: "library", label: "Library", icon: Library },
     { id: "providers", label: "Providers", icon: Settings2 },
   ];
+  const activeNavIndex = navItems.findIndex((item) => item.id === activeTab);
 
   const requestHaSidebarToggle = () => {
     try {
@@ -213,35 +277,43 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         </aside>
 
         {/* Main Column */}
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          {/* Sticky Top Bar */}
-          <header className="pt-safe pl-safe pr-safe z-20 shrink-0 border-b border-white/[0.06] bg-[#030303]/85 backdrop-blur-xl">
-            <div className="flex h-14 items-center justify-between gap-3 px-4 sm:px-8 lg:h-16">
-              <div className="flex items-center gap-2 lg:hidden">
+        <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+          {/* Frameless Floating Top Bar (transparent over ambient gradient at top, progressive frosted blur on scroll) */}
+          <header className="pt-safe pl-safe pr-safe pointer-events-none absolute inset-x-0 top-0 z-20">
+            {/* Feathered progressive glass blur that fades in smoothly when scrolling */}
+            <div
+              aria-hidden="true"
+              className={`liquid-glass-top-blur pointer-events-none absolute inset-x-0 top-0 -bottom-5 transition-opacity duration-300 ${
+                topScrolled ? "opacity-100" : "opacity-0"
+              }`}
+            />
+
+            <div className="relative flex h-14 items-center justify-between gap-3 px-4 sm:px-8 lg:h-16">
+              <div className="pointer-events-auto flex items-center gap-2.5 lg:hidden">
                 {haNarrow && (
                   <button
                     type="button"
                     onClick={requestHaSidebarToggle}
-                    className="flex h-9 w-9 items-center justify-center rounded-full text-neutral-300 hover:bg-white/10"
+                    className="liquid-glass-orb flex h-10 w-10 items-center justify-center rounded-full text-white/90 transition hover:text-white active:scale-95"
                     aria-label="Home Assistant menu"
                   >
-                    <Menu className="h-5 w-5" />
+                    <Menu className="h-[19px] w-[19px]" />
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => navigate("home")}
-                  className="flex items-center gap-2"
+                  className="flex items-center gap-2 drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]"
                 >
                   <BrandLogo className="h-7 w-7 shrink-0" />
-                  <span className="text-lg font-bold tracking-tight">TuneMA</span>
+                  <span className="text-lg font-bold tracking-tight text-white">TuneMA</span>
                 </button>
               </div>
 
-              {/* Desktop YouTube Music search bar */}
-              <div className="hidden max-w-xl flex-1 lg:block">
+              {/* Desktop translucent glass search bar */}
+              <div className="pointer-events-auto hidden max-w-xl flex-1 lg:block">
                 <div className="relative">
-                  <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+                  <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/60" />
                   <input
                     ref={searchInputRef}
                     type="search"
@@ -254,13 +326,13 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                       if (activeTab !== "search") navigate("search");
                     }}
                     placeholder="Search songs, albums, artists, podcasts"
-                    className="w-full rounded-xl border border-white/12 bg-[#161616] py-2.5 pl-11 pr-10 text-sm text-white placeholder-neutral-400 outline-none transition focus:border-white/30 focus:bg-[#1e1e1e]"
+                    className="w-full rounded-full border border-white/14 bg-white/[0.08] py-2.5 pl-11 pr-10 text-sm text-white placeholder-white/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] backdrop-blur-xl outline-none transition focus:border-white/30 focus:bg-white/[0.13]"
                   />
                   {searchQuery && (
                     <button
                       type="button"
                       onClick={() => setSearchQuery("")}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-white"
+                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-neutral-300 hover:text-white"
                       aria-label="Clear search"
                     >
                       <X className="h-4 w-4" />
@@ -269,49 +341,102 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                 </div>
               </div>
 
-              {/* Mobile search quick action (speaker selector lives once in PlayerBar) */}
-              <div className="flex items-center gap-1.5 lg:hidden">
+              {/* Mobile floating glass search orb (speaker selector lives once in PlayerBar) */}
+              <div className="pointer-events-auto flex items-center gap-1.5 lg:hidden">
                 <button
                   type="button"
                   onClick={() => navigate("search")}
-                  className="flex h-9 w-9 items-center justify-center rounded-full text-neutral-300 hover:bg-white/10 hover:text-white"
+                  className="liquid-glass-orb flex h-10 w-10 items-center justify-center rounded-full text-white/90 transition hover:text-white active:scale-95"
                   aria-label="Search"
                 >
-                  <Search className="h-5 w-5" />
+                  <Search className="h-[19px] w-[19px]" />
                 </button>
               </div>
             </div>
           </header>
 
           {/* Scrollable main page */}
-          <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
+          <main ref={mainRef} className="min-h-0 flex-1 overflow-y-auto">
+            {children}
+          </main>
         </div>
       </div>
 
-      {/* Persistent PlayerBar (Desktop bottom bar + Mobile sticky mini-player) */}
-      <PlayerBar />
+      {/* Persistent PlayerBar (Desktop bottom bar + Mobile floating glass mini-player) */}
+      <PlayerBar variant="desktop" />
 
-      {/* Mobile bottom tab navigation */}
-      <nav className="pb-safe pl-safe pr-safe z-20 shrink-0 border-t border-white/[0.08] bg-[#0d0d0d]/95 backdrop-blur-xl lg:hidden">
-        <div className="grid grid-cols-4">
-          {navItems.map(({ id, label, icon: Icon }) => {
-            const active = activeTab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => navigate(id)}
-                className={`flex flex-col items-center justify-center gap-1 py-2 text-xs font-medium transition ${
-                  active ? "text-white" : "text-neutral-400"
+      {/* Mobile floating liquid-glass bottom dock (mini-player + compact pill navbar over scrolling content) */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 lg:hidden">
+        {/* Soft translucent fade behind floating glass controls */}
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#030303]/90 via-[#030303]/42 to-transparent transition-all duration-300 ${
+            mobileNavHidden ? "h-28" : "h-48"
+          }`}
+        />
+
+        <div
+          className="relative mx-auto flex w-full max-w-[420px] flex-col items-center gap-2.5"
+          style={{
+            paddingLeft: "calc(1.25rem + var(--safe-left))",
+            paddingRight: "calc(1.25rem + var(--safe-right))",
+            paddingBottom: "max(1.125rem, calc(var(--safe-bottom) - 0.125rem))",
+          }}
+        >
+          <div
+            className={`pointer-events-auto w-full transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+              mobileNavHidden ? "translate-y-[66px]" : "translate-y-0"
+            }`}
+          >
+            <PlayerBar variant="mobile" />
+          </div>
+
+          <nav
+            aria-label="Primary navigation"
+            aria-hidden={mobileNavHidden}
+            className={`liquid-glass-bar w-[256px] max-w-[calc(100%-2rem)] rounded-full p-[5px] transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+              mobileNavHidden
+                ? "pointer-events-none translate-y-[calc(100%+2.5rem)] scale-95 opacity-0"
+                : "pointer-events-auto translate-y-0 scale-100 opacity-100"
+            }`}
+          >
+            <div className="relative grid grid-cols-4 items-center">
+              <div
+                aria-hidden="true"
+                className={`liquid-glass-pill pointer-events-none absolute inset-y-0 left-0 w-1/4 rounded-full transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                  activeNavIndex >= 0 ? "scale-100 opacity-100" : "scale-95 opacity-0"
                 }`}
-              >
-                <Icon className="h-5 w-5" />
-                <span>{label}</span>
-              </button>
-            );
-          })}
+                style={{
+                  transform: `translateX(${Math.max(0, activeNavIndex) * 100}%)`,
+                }}
+              />
+              {navItems.map(({ id, label, icon: Icon }) => {
+                const active = activeTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => navigate(id)}
+                    tabIndex={mobileNavHidden ? -1 : undefined}
+                    aria-label={label}
+                    title={label}
+                    aria-current={active ? "page" : undefined}
+                    className={`relative z-10 flex h-[46px] items-center justify-center rounded-full transition-colors duration-200 ${
+                      active ? "text-white" : "text-white/60 hover:text-white/90"
+                    }`}
+                  >
+                    <Icon
+                      className={`h-[21px] w-[21px] transition-transform duration-200 ${
+                        active ? "scale-[1.08]" : ""
+                      }`}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
         </div>
-      </nav>
+      </div>
 
       {/* Fullscreen Now Playing + Speaker Switcher */}
       <NowPlayingSheet />
@@ -319,7 +444,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
 
       {/* Toasts */}
       {toasts.length > 0 && (
-        <div className="pointer-events-none fixed bottom-[calc(6rem+var(--safe-bottom))] right-[calc(1rem+var(--safe-right))] z-50 flex flex-col gap-2">
+        <div className="pointer-events-none fixed bottom-[calc(9.5rem+max(0.75rem,var(--safe-bottom)))] right-[calc(1rem+var(--safe-right))] z-50 flex flex-col gap-2 lg:bottom-24">
           {toasts.map((t) => (
             <div
               key={t.id}
