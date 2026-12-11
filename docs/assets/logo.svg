@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="tunema-grad" x1="5" y1="14" x2="59" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF1744" />
+      <stop offset="46%" stop-color="#E5197C" />
+      <stop offset="78%" stop-color="#A82BFF" />
+      <stop offset="100%" stop-color="#7C3AED" />
+    </linearGradient>
+  </defs>
+  <rect x="5.2" y="22" width="7.2" height="20" rx="3.6" fill="url(#tunema-grad)" />
+  <rect x="16.8" y="13" width="7.2" height="38" rx="3.6" fill="url(#tunema-grad)" />
+  <rect x="28.4" y="6" width="7.2" height="52" rx="3.6" fill="url(#tunema-grad)" />
+  <rect x="40.0" y="15" width="7.2" height="34" rx="3.6" fill="url(#tunema-grad)" />
+  <rect x="51.6" y="21" width="7.2" height="22" rx="3.6" fill="url(#tunema-grad)" />
+</svg>
