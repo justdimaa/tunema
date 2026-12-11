@@ -1,0 +1,256 @@
+import React, { useEffect, useState } from "react";
+import { Loader2, Play, Radio, Search as SearchIcon } from "lucide-react";
+import { maClient, resolveImageUrl } from "../api/maClient";
+import type { MediaItem, SearchResults } from "../api/types";
+import { useStore } from "../store/useStore";
+import { mediaSubtitle, providerBadgeLabel } from "../utils/format";
+import { MediaCard } from "../components/MediaCard";
+import { TrackRow } from "../components/TrackRow";
+
+export const SearchPage: React.FC = () => {
+  const query = useStore((s) => s.searchQuery);
+  const setQuery = useStore((s) => s.setSearchQuery);
+  const playMedia = useStore((s) => s.playMedia);
+  const navigate = useStore((s) => s.navigate);
+  const players = useStore((s) => s.players);
+  const activePlayerId = useStore((s) => s.activePlayerId);
+
+  const [libraryOnly, setLibraryOnly] = useState(false);
+  const [results, setResults] = useState<SearchResults | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (!trimmed) {
+      setResults(null);
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setLoading(true);
+    const timer = setTimeout(() => {
+      maClient
+        .send<SearchResults>("music/search", {
+          search_query: trimmed,
+          limit: 16,
+          library_only: libraryOnly,
+        })
+        .then((res) => {
+          if (!cancelled) setResults(res);
+        })
+        .catch(() => {
+          if (!cancelled) setResults(null);
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+    }, 260);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query, libraryOnly]);
+
+  const activePlayer = activePlayerId ? players[activePlayerId] : null;
+  const activeUri = activePlayer?.current_media?.uri ?? null;
+  const activeIsPlaying = activePlayer?.playback_state === "playing";
+  const topResult: MediaItem | null =
+    results?.tracks?.[0] ||
+    results?.artists?.[0] ||
+    results?.albums?.[0] ||
+    results?.playlists?.[0] ||
+    null;
+
+  const hasAny = Boolean(
+    results &&
+      (results.tracks?.length ||
+        results.artists?.length ||
+        results.albums?.length ||
+        results.playlists?.length ||
+        results.radio?.length)
+  );
+
+  return (
+    <div className="mx-auto max-w-[1440px] space-y-7 px-4 pb-10 pt-5 sm:px-8">
+      {/* Mobile inline search input + scope toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="relative flex-1 lg:hidden">
+          <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+          <input
+            type="search"
+            autoFocus
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search songs, albums, artists…"
+            className="w-full rounded-full border border-white/12 bg-white/[0.08] py-2.5 pl-10 pr-4 text-sm text-white placeholder-neutral-400 outline-none focus:border-white/35"
+          />
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setLibraryOnly(false)}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+              !libraryOnly
+                ? "bg-white text-black"
+                : "bg-white/[0.07] text-neutral-300 hover:bg-white/15"
+            }`}
+          >
+            All Providers
+          </button>
+          <button
+            type="button"
+            onClick={() => setLibraryOnly(true)}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+              libraryOnly
+                ? "bg-white text-black"
+                : "bg-white/[0.07] text-neutral-300 hover:bg-white/15"
+            }`}
+          >
+            Library Only
+          </button>
+        </div>
+      </div>
+
+      {!query.trim() ? (
+        <div className="py-20 text-center text-sm text-neutral-400">
+          Search across YouTube Music, Jellyfin, and every connected provider in one place.
+        </div>
+      ) : loading ? (
+        <div className="flex items-center justify-center py-20 text-neutral-400">
+          <Loader2 className="h-6 w-6 animate-spin" />
+        </div>
+      ) : !hasAny ? (
+        <div className="py-20 text-center text-sm text-neutral-400">
+          No results found for &ldquo;{query}&rdquo;.
+        </div>
+      ) : (
+        <div className="space-y-8">
+          {/* YT Music Top Result + Songs split */}
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[360px_1fr]">
+            {topResult && (
+              <section className="space-y-3">
+                <h2 className="text-lg font-bold text-white">Top result</h2>
+                <div
+                  onClick={() => {
+                    if (
+                      topResult.media_type === "artist" ||
+                      topResult.media_type === "album" ||
+                      topResult.media_type === "playlist" ||
+                      topResult.media_type === "radio"
+                    ) {
+                      navigate("detail", {
+                        mediaType: topResult.media_type,
+                        itemId: topResult.item_id,
+                        provider: topResult.provider,
+                        fallbackItem: topResult,
+                      });
+                    } else {
+                      void playMedia(topResult);
+                    }
+                  }}
+                  className="cursor-pointer rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.1] to-white/[0.03] p-5 transition hover:border-white/20 hover:bg-white/[0.11]"
+                >
+                  <div className="flex items-center gap-4">
+                    <div
+                      className={`h-24 w-24 shrink-0 overflow-hidden bg-[#1e1e1e] shadow-xl ${
+                        topResult.media_type === "artist" ? "rounded-full" : "rounded-xl"
+                      }`}
+                    >
+                      {resolveImageUrl(topResult, 256) && (
+                        <img
+                          src={resolveImageUrl(topResult, 256)!}
+                          alt={topResult.name}
+                          className="h-full w-full object-cover"
+                        />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <span className="inline-block rounded-md bg-white/12 px-2 py-0.5 text-[10px] font-semibold uppercase text-neutral-200">
+                        {providerBadgeLabel(topResult.provider)}
+                      </span>
+                      <div className="mt-1.5 line-clamp-2 text-xl font-bold text-white">
+                        {topResult.name}
+                      </div>
+                      <div className="mt-0.5 truncate text-xs text-neutral-300">
+                        {mediaSubtitle(topResult)}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="mt-5 flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void playMedia(topResult, "play");
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-white px-5 py-2 text-xs font-semibold text-black hover:bg-neutral-200"
+                    >
+                      <Play className="h-3.5 w-3.5 fill-current" /> Play
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void playMedia(topResult, "play", true);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-white/20 px-4 py-2 text-xs font-semibold text-white hover:bg-white/10"
+                    >
+                      <Radio className="h-3.5 w-3.5" /> Radio
+                    </button>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {results!.tracks && results!.tracks.length > 0 && (
+              <section className="space-y-2">
+                <h2 className="text-lg font-bold text-white">Songs</h2>
+                <div className="space-y-0.5">
+                  {results!.tracks.slice(0, 6).map((t) => (
+                    <TrackRow key={t.uri} item={t} isPlaying={activeIsPlaying && activeUri === t.uri} />
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+
+          {results!.albums && results!.albums.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="text-lg font-bold text-white">Albums</h2>
+              <div className="no-scrollbar flex gap-4 overflow-x-auto pb-1">
+                {results!.albums.map((a) => (
+                  <MediaCard key={a.uri} item={a} />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {results!.artists && results!.artists.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="text-lg font-bold text-white">Artists</h2>
+              <div className="no-scrollbar flex gap-4 overflow-x-auto pb-1">
+                {results!.artists.map((a) => (
+                  <MediaCard key={a.uri} item={a} />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {results!.playlists && results!.playlists.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="text-lg font-bold text-white">Playlists</h2>
+              <div className="no-scrollbar flex gap-4 overflow-x-auto pb-1">
+                {results!.playlists.map((p) => (
+                  <MediaCard key={p.uri} item={p} />
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};

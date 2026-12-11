@@ -1,0 +1,46 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Music Assistant",
+        "description": "TuneMA adds a modern YouTube Music-style interface in your Home Assistant sidebar backed by your Music Assistant server.",
+        "data": {
+          "ma_url": "Music Assistant URL",
+          "ma_token": "Music Assistant access token (optional)",
+          "sidebar_title": "Sidebar title",
+          "sidebar_icon": "Sidebar icon"
+        },
+        "data_description": {
+          "ma_url": "Auto-detected from your Music Assistant integration when installed (for example, http://homeassistant.local:8095).",
+          "ma_token": "Leave empty to let each browser sign in with its own Music Assistant account, or provide a long-lived token for instant sign-in.",
+          "sidebar_title": "Label shown in the Home Assistant sidebar.",
+          "sidebar_icon": "Material Design Icon name (e.g. mdi:music-circle)."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not reach Music Assistant at that URL. Check that Music Assistant is running and reachable from Home Assistant.",
+      "invalid_url": "URL must start with http:// or https://."
+    },
+    "abort": {
+      "already_configured": "TuneMA is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "TuneMA settings",
+        "data": {
+          "ma_url": "Music Assistant URL",
+          "ma_token": "Music Assistant access token (optional, clear to use per-browser login)",
+          "sidebar_title": "Sidebar title",
+          "sidebar_icon": "Sidebar icon"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not reach Music Assistant at that URL.",
+      "invalid_url": "URL must start with http:// or https://."
+    }
+  }
+}

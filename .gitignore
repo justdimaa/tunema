@@ -1,0 +1,23 @@
+# Dependencies & build caches
+web/node_modules/
+web/.vite/
+*.tsbuildinfo
+.pytest_cache/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local secrets & dev env (never commit!)
+.env
+.env.*
+web/.env
+web/.env.*
+!.env.example
+
+# Editor & OS artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
