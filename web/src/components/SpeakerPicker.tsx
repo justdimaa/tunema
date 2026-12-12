@@ -21,6 +21,12 @@ import { maClient, resolveImageUrl } from "../api/maClient";
 import type { Player } from "../api/types";
 import { useStore } from "../store/useStore";
 import { formatPlayerLabel, playerCapabilities, providerBadgeLabel } from "../utils/format";
+import { extractDomainFromUri } from "../utils/providers";
+import {
+  buildStableDesktopSpeakerEntries,
+  buildStableSpeakerList,
+} from "../utils/speakers";
+import { ProviderIcon } from "./ProviderIcon";
 import { VolumeSlider } from "./VolumeSlider";
 
 export const EqBars: React.FC<{ className?: string }> = ({ className = "" }) => (
@@ -74,39 +80,10 @@ export const SpeakerPicker: React.FC = () => {
 
   const allPlayers = useMemo(() => Object.values(playersMap), [playersMap]);
 
-  const { visibleSpeakers, hiddenCount, localPlayer } = useMemo(() => {
-    let local: Player | null = null;
-    const visible: Player[] = [];
-    let hidden = 0;
-
-    for (const p of allPlayers) {
-      if (sendspin.clientId && p.player_id === sendspin.clientId) {
-        local = p;
-        continue;
-      }
-      const isHidden =
-        !p.enabled ||
-        !p.available ||
-        Boolean(p.hide_in_ui) ||
-        (p.provider === "sendspin" && p.private);
-      if (isHidden) {
-        hidden += 1;
-        if (showHidden) visible.push(p);
-      } else {
-        visible.push(p);
-      }
-    }
-
-    visible.sort((a, b) => {
-      if (a.player_id === activePlayerId) return -1;
-      if (b.player_id === activePlayerId) return 1;
-      if (a.playback_state === "playing" && b.playback_state !== "playing") return -1;
-      if (b.playback_state === "playing" && a.playback_state !== "playing") return 1;
-      return (a.display_name || a.name).localeCompare(b.display_name || b.name);
-    });
-
-    return { visibleSpeakers: visible, hiddenCount: hidden, localPlayer: local };
-  }, [allPlayers, activePlayerId, sendspin.clientId, showHidden]);
+  const { visibleSpeakers, hiddenCount, localPlayer } = useMemo(
+    () => buildStableSpeakerList(allPlayers, sendspin.clientId, showHidden),
+    [allPlayers, sendspin.clientId, showHidden]
+  );
 
   const activeQueue = activePlayerId ? queuesMap[activePlayerId] : null;
   const hasTransferableQueue = Boolean(
@@ -117,33 +94,13 @@ export const SpeakerPicker: React.FC = () => {
   const localSelected = Boolean(localId && activePlayerId === localId);
   const localConnected = Boolean(localPlayer && sendspin.connected && localPlayer.available);
 
-  // Unified horizontal card order for desktop: active speaker leads, then playing rooms, then This browser, then remaining rooms
-  const desktopEntries = useMemo(() => {
-    const entries: Array<{ id: string; isLocal: boolean; player: Player | null }> = [];
-    const localEntry = localId ? { id: localId, isLocal: true, player: localConnected ? localPlayer : null } : null;
-
-    if (localEntry && localSelected) {
-      entries.push(localEntry);
-      for (const p of visibleSpeakers) {
-        entries.push({ id: p.player_id, isLocal: false, player: p });
-      }
-      return entries;
-    }
-
-    let insertedLocal = false;
-    for (const p of visibleSpeakers) {
-      const isActiveOrPlaying = p.player_id === activePlayerId || p.playback_state === "playing";
-      if (!insertedLocal && localEntry && !isActiveOrPlaying) {
-        entries.push(localEntry);
-        insertedLocal = true;
-      }
-      entries.push({ id: p.player_id, isLocal: false, player: p });
-    }
-    if (!insertedLocal && localEntry) {
-      entries.push(localEntry);
-    }
-    return entries;
-  }, [visibleSpeakers, localId, localConnected, localPlayer, localSelected, activePlayerId]);
+  // Spatially stable horizontal card order: This browser stays anchored first,
+  // followed by room speakers in fixed alphabetical order regardless of selection or playback state.
+  const desktopEntries = useMemo(
+    () =>
+      buildStableDesktopSpeakerEntries(visibleSpeakers, localId, localPlayer, localConnected),
+    [visibleSpeakers, localId, localPlayer, localConnected]
+  );
 
   const updateScrollButtons = useCallback(() => {
     const el = stripRef.current;
@@ -329,12 +286,10 @@ export const SpeakerPicker: React.FC = () => {
                     canTransferHere={canTransferHere}
                     onSelect={() => {
                       selectPlayer(entry.id);
-                      setOpen(false);
                     }}
                     onTransfer={() => {
                       if (activePlayerId) {
                         void transferQueue(activePlayerId, entry.id);
-                        setOpen(false);
                       }
                     }}
                   />
@@ -380,13 +335,11 @@ export const SpeakerPicker: React.FC = () => {
                   groupedChildrenNames={groupedChildrenNames}
                   onSelect={() => {
                     selectPlayer(p.player_id);
-                    setOpen(false);
                   }}
                   onTogglePlay={() => void togglePlayPause(p.player_id)}
                   onTransfer={() => {
                     if (activePlayerId) {
                       void transferQueue(activePlayerId, p.player_id);
-                      setOpen(false);
                     }
                   }}
                   onToggleGroup={() => {
@@ -443,13 +396,11 @@ export const SpeakerPicker: React.FC = () => {
                   }
                   onSelect={() => {
                     selectPlayer(localId);
-                    setOpen(false);
                   }}
                   onTogglePlay={() => void togglePlayPause(localId)}
                   onTransfer={() => {
                     if (activePlayerId) {
                       void transferQueue(activePlayerId, localId);
-                      setOpen(false);
                     }
                   }}
                 />
@@ -459,13 +410,11 @@ export const SpeakerPicker: React.FC = () => {
                   tabIndex={0}
                   onClick={() => {
                     selectPlayer(localId);
-                    setOpen(false);
                   }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
                       selectPlayer(localId);
-                      setOpen(false);
                     }
                   }}
                   className={`cursor-pointer rounded-2xl p-3.5 transition ${
@@ -504,7 +453,6 @@ export const SpeakerPicker: React.FC = () => {
                           e.stopPropagation();
                           if (activePlayerId) {
                             void transferQueue(activePlayerId, localId);
-                            setOpen(false);
                           }
                         }}
                         className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-white/12 px-3 text-sm font-medium text-white transition hover:bg-white hover:text-black"
@@ -552,13 +500,11 @@ export const SpeakerPicker: React.FC = () => {
                     canTransferHere={hasTransferableQueue && activePlayerId !== p.player_id}
                     onSelect={() => {
                       selectPlayer(p.player_id);
-                      setOpen(false);
                     }}
                     onTogglePlay={() => void togglePlayPause(p.player_id)}
                     onTransfer={() => {
                       if (activePlayerId) {
                         void transferQueue(activePlayerId, p.player_id);
-                        setOpen(false);
                       }
                     }}
                   />
@@ -654,6 +600,10 @@ const DesktopSpeakerCard: React.FC<DesktopSpeakerCardProps> = ({
           ? "Ready"
           : "Offline";
 
+  const mediaProviderDomain = player.current_media?.title
+    ? extractDomainFromUri(player.current_media?.uri)
+    : null;
+
   return (
     <div
       role="button"
@@ -709,7 +659,12 @@ const DesktopSpeakerCard: React.FC<DesktopSpeakerCardProps> = ({
             </span>
             {selected && <Check className="h-4 w-4 shrink-0 text-white" />}
           </div>
-          <div className="mt-0.5 truncate text-[13px] text-white/60">{subtitle}</div>
+          <div className="mt-0.5 flex items-center gap-1.5 truncate text-[13px] text-white/60">
+            {mediaProviderDomain && (
+              <ProviderIcon domain={mediaProviderDomain} className="h-3.5 w-3.5" />
+            )}
+            <span className="truncate">{subtitle}</span>
+          </div>
         </div>
 
         {player.available && (
@@ -803,7 +758,12 @@ const DesktopSpeakerCard: React.FC<DesktopSpeakerCardProps> = ({
         </div>
 
         {providerLabel && (
-          <span className="shrink-0 text-[13px] text-white/40">{providerLabel}</span>
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-[13px] text-white/45">
+            {!isLocal && (
+              <ProviderIcon domain={player.provider} category="player" className="h-3.5 w-3.5" />
+            )}
+            <span>{providerLabel}</span>
+          </span>
         )}
       </div>
 
@@ -940,6 +900,9 @@ const MobileSpeakerRow: React.FC<MobileSpeakerRowProps> = ({
   const art = resolveImageUrl(player.current_media?.image_url, 128);
   const playing = player.playback_state === "playing";
   const caps = playerCapabilities(player);
+  const mediaProviderDomain = player.current_media?.title
+    ? extractDomainFromUri(player.current_media?.uri)
+    : null;
 
   return (
     <div
@@ -979,16 +942,21 @@ const MobileSpeakerRow: React.FC<MobileSpeakerRowProps> = ({
             </span>
             {selected && <Check className="h-4 w-4 shrink-0 text-white" />}
           </div>
-          <div className="mt-0.5 truncate text-sm text-white/55">
-            {player.current_media?.title
-              ? `${player.current_media.title}${
-                  player.current_media.artist ? ` · ${player.current_media.artist}` : ""
-                }`
-              : isLocal && localFallbackSubtitle
-                ? localFallbackSubtitle
-                : player.available
-                  ? "Ready"
-                  : "Offline"}
+          <div className="mt-0.5 flex items-center gap-1.5 truncate text-sm text-white/55">
+            {mediaProviderDomain && (
+              <ProviderIcon domain={mediaProviderDomain} className="h-3.5 w-3.5" />
+            )}
+            <span className="truncate">
+              {player.current_media?.title
+                ? `${player.current_media.title}${
+                    player.current_media.artist ? ` · ${player.current_media.artist}` : ""
+                  }`
+                : isLocal && localFallbackSubtitle
+                  ? localFallbackSubtitle
+                  : player.available
+                    ? "Ready"
+                    : "Offline"}
+            </span>
           </div>
         </div>
 

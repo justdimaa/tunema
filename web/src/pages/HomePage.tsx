@@ -11,12 +11,14 @@ import {
   matchesActiveTrack,
 } from "../utils/playback";
 import { MediaCard } from "../components/MediaCard";
+import { ProviderIcon } from "../components/ProviderIcon";
 import { TrackRow } from "../components/TrackRow";
 
 const Shelf: React.FC<{
   title: string;
   items: MediaItem[];
-}> = ({ title, items }) => {
+  folderProvider?: string;
+}> = ({ title, items, folderProvider }) => {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const players = useStore((s) => s.players);
   const queues = useStore((s) => s.queues);
@@ -93,6 +95,7 @@ const Shelf: React.FC<{
               item={item}
               isLoading={cardLoading}
               isPlaying={cardPlaying}
+              fallbackProvider={folderProvider}
             />
           );
         })}
@@ -123,9 +126,11 @@ export const HomePage: React.FC = () => {
   );
 
   const chips = useMemo(() => {
-    const base: Array<{ id: string; label: string }> = [{ id: "all", label: "All" }];
+    const base: Array<{ id: string; label: string; domain?: string }> = [
+      { id: "all", label: "All" },
+    ];
     for (const p of musicProviders) {
-      base.push({ id: p.instance_id, label: providerBadgeLabel(p.domain) });
+      base.push({ id: p.instance_id, label: providerBadgeLabel(p.domain), domain: p.domain });
     }
     base.push(
       { id: "type:track", label: "Songs" },
@@ -160,20 +165,25 @@ export const HomePage: React.FC = () => {
   }, [recommendations, selectedChip]);
 
   // YT Music signature 4-row Quick Picks grid built from top track items
-  const quickPicks = useMemo(() => {
+  const quickPickEntries = useMemo(() => {
     const seen = new Set<string>();
-    const tracks: MediaItem[] = [];
+    const entries: Array<{ track: MediaItem; folderProvider: string }> = [];
     for (const folder of filteredFolders) {
       for (const item of folder.items) {
         if (item.media_type === "track" && !seen.has(item.uri)) {
           seen.add(item.uri);
-          tracks.push(item);
-          if (tracks.length >= 20) return tracks;
+          entries.push({ track: item, folderProvider: folder.provider });
+          if (entries.length >= 20) return entries;
         }
       }
     }
-    return tracks;
+    return entries;
   }, [filteredFolders]);
+
+  const quickPicks = useMemo(
+    () => quickPickEntries.map((e) => e.track),
+    [quickPickEntries]
+  );
 
   const activePlayer = activePlayerId ? players[activePlayerId] : null;
   const activeQueue = activePlayerId ? queues[activePlayerId] : null;
@@ -193,12 +203,13 @@ export const HomePage: React.FC = () => {
                   key={c.id}
                   type="button"
                   onClick={() => setSelectedChip(c.id)}
-                  className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition ${
                     active
                       ? "bg-white text-black shadow-md"
                       : "liquid-glass-chip text-white/80 hover:text-white"
                   }`}
                 >
+                  {c.domain && <ProviderIcon domain={c.domain} className="h-3.5 w-3.5" />}
                   {c.label}
                 </button>
               );
@@ -264,12 +275,12 @@ export const HomePage: React.FC = () => {
             </h2>
 
             <div className="no-scrollbar -mx-4 flex gap-4 overflow-x-auto px-1.5 pb-1 sm:-mx-2.5 sm:px-0">
-              {Array.from({ length: Math.ceil(quickPicks.length / 4) }).map((_, colIdx) => (
+              {Array.from({ length: Math.ceil(quickPickEntries.length / 4) }).map((_, colIdx) => (
                 <div
                   key={colIdx}
                   className="w-[84vw] max-w-[440px] shrink-0 space-y-1 sm:w-[360px] 2xl:w-[396px] 2xl:min-w-[380px] 2xl:flex-1"
                 >
-                  {quickPicks.slice(colIdx * 4, colIdx * 4 + 4).map((track) => {
+                  {quickPickEntries.slice(colIdx * 4, colIdx * 4 + 4).map(({ track, folderProvider }) => {
                     const trackLoading = isTrackCurrentlyLoading(
                       track,
                       pendingPlay,
@@ -284,6 +295,7 @@ export const HomePage: React.FC = () => {
                         key={track.uri}
                         item={track}
                         compact
+                        fallbackProvider={folderProvider}
                         isLoading={trackLoading}
                         isPlaying={trackPlaying}
                         onPlay={() => void playMedia(track, "replace", false, quickPicks)}
@@ -302,6 +314,7 @@ export const HomePage: React.FC = () => {
             key={`${folder.provider}-${folder.item_id}`}
             title={folder.name}
             items={folder.items}
+            folderProvider={folder.provider}
           />
         ))}
       </div>

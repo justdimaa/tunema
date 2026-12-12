@@ -30,7 +30,6 @@ import {
 import { MediaCard } from "../components/MediaCard";
 import { PlaylistActionMenu, PlaylistViewPopover } from "../components/PlaylistActionMenu";
 import type { PortalAnchor } from "../components/PortalMenu";
-import { getMediaProviderDomain } from "../components/ProviderIcon";
 import { TrackRow } from "../components/TrackRow";
 
 type LibSubTab = "playlists" | "tracks" | "albums" | "artists";
@@ -376,7 +375,6 @@ export const LibraryPage: React.FC = () => {
                     pinned={pinned}
                     isLoading={plLoading}
                     isPlaying={plPlaying}
-                    providerDomain={getMediaProviderDomain(item)}
                     subtitleOverride={
                       hiddenInSidebar
                         ? `${playlistSubtitle(item)} • Hidden in sidebar`

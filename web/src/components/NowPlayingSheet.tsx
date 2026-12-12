@@ -33,6 +33,11 @@ import {
 } from "../utils/format";
 import { isTrackCurrentlyLoading, matchesActiveTrack } from "../utils/playback";
 import { isItemFavorite } from "../utils/playlists";
+import {
+  ProviderIcons,
+  getActivePlaybackProviderDomains,
+  getMediaProviderDomains,
+} from "./ProviderIcon";
 import { EqBars } from "./SpeakerPicker";
 import { TrackRow } from "./TrackRow";
 import { VolumeSlider } from "./VolumeSlider";
@@ -65,6 +70,7 @@ export const NowPlayingSheet: React.FC = () => {
   const pendingPlay = useStore((s) => s.pendingPlay);
   const favoriteOverrides = useStore((s) => s.favoriteOverrides);
   const setPlaylistModal = useStore((s) => s.setPlaylistModal);
+  const playlists = useStore((s) => s.playlists);
 
   const [nowSec, setNowSec] = useState(() => Date.now() / 1000);
   const [related, setRelated] = useState<MediaItem[]>([]);
@@ -147,6 +153,10 @@ export const NowPlayingSheet: React.FC = () => {
     player?.current_media?.artist ||
     currentTrack?.artists?.map((a) => a.name).join(", ") ||
     "";
+  const hasActiveMedia = Boolean(player?.current_media?.title || queue?.current_item);
+  const currentProviderDomains = hasActiveMedia
+    ? getActivePlaybackProviderDomains(player, queue, playlists)
+    : [];
 
   const handleSeek = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!caps.canSeek || duration <= 0) return;
@@ -206,7 +216,10 @@ export const NowPlayingSheet: React.FC = () => {
           <div className="mt-5 flex w-full max-w-[430px] items-center justify-between gap-3">
             <div className="min-w-0">
               <h1 className="truncate text-xl font-bold text-white lg:text-2xl">{title}</h1>
-              <p className="mt-0.5 truncate text-sm text-neutral-300">{artist}</p>
+              <div className="mt-1 flex items-center gap-1.5 truncate text-sm text-neutral-300">
+                <ProviderIcons domains={currentProviderDomains} className="h-4 w-4" />
+                <span className="truncate">{artist}</span>
+              </div>
             </div>
             {currentTrack && (
               <div className="flex shrink-0 items-center gap-1">
@@ -463,8 +476,14 @@ export const NowPlayingSheet: React.FC = () => {
                             >
                               {qi.media_item?.name || qi.name}
                             </div>
-                            <div className="truncate text-sm text-neutral-400">
-                              {qi.media_item?.artists?.map((a) => a.name).join(", ") || ""}
+                            <div className="mt-0.5 flex items-center gap-1.5 truncate text-sm text-neutral-400">
+                              <ProviderIcons
+                                domains={getMediaProviderDomains(qi.media_item)}
+                                className="h-3.5 w-3.5"
+                              />
+                              <span className="truncate">
+                                {qi.media_item?.artists?.map((a) => a.name).join(", ") || ""}
+                              </span>
                             </div>
                           </div>
                           {(() => {

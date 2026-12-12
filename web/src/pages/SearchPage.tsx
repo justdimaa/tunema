@@ -12,6 +12,7 @@ import {
   matchesActiveTrack,
 } from "../utils/playback";
 import { MediaCard } from "../components/MediaCard";
+import { ProviderIcons, getMediaProviderDomains } from "../components/ProviderIcon";
 import { TrackRow } from "../components/TrackRow";
 
 export const SearchPage: React.FC = () => {
@@ -24,6 +25,7 @@ export const SearchPage: React.FC = () => {
   const activePlayerId = useStore((s) => s.activePlayerId);
   const pendingPlay = useStore((s) => s.pendingPlay);
   const playingContext = useStore((s) => s.playingContext);
+  const storePlaylists = useStore((s) => s.playlists);
 
   const [libraryOnly, setLibraryOnly] = useState(false);
   const [results, setResults] = useState<SearchResults | null>(null);
@@ -190,8 +192,15 @@ export const SearchPage: React.FC = () => {
                       <div className="line-clamp-2 text-xl font-bold text-white">
                         {topResult.name}
                       </div>
-                      <div className="mt-1 truncate text-sm text-white/65">
-                        {mediaSubtitle(topResult)}
+                      <div className="mt-1 flex items-center gap-1.5 truncate text-sm text-white/65">
+                        <ProviderIcons
+                          domains={getMediaProviderDomains(topResult, {
+                            knownPlaylists:
+                              topResult.media_type === "playlist" ? storePlaylists : undefined,
+                          })}
+                          className="h-4 w-4"
+                        />
+                        <span className="truncate">{mediaSubtitle(topResult)}</span>
                       </div>
                     </div>
                   </div>

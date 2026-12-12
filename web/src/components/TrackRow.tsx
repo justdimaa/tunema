@@ -17,6 +17,7 @@ import { useStore } from "../store/useStore";
 import { artistNames, formatTime } from "../utils/format";
 import { isItemFavorite } from "../utils/playlists";
 import { PortalMenu, type PortalAnchor } from "./PortalMenu";
+import { ProviderIcons, getMediaProviderDomains } from "./ProviderIcon";
 import { EqBars } from "./SpeakerPicker";
 
 interface TrackRowProps {
@@ -26,6 +27,7 @@ interface TrackRowProps {
   isLoading?: boolean;
   showArt?: boolean;
   compact?: boolean;
+  fallbackProvider?: string | null;
   onPlay?: () => void;
   onRemoveFromPlaylist?: () => void;
 }
@@ -37,6 +39,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
   isLoading = false,
   showArt = true,
   compact = false,
+  fallbackProvider,
   onPlay,
   onRemoveFromPlaylist,
 }) => {
@@ -50,6 +53,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
   const art = showArt ? resolveImageUrl(item, 128) : null;
   const artists = artistNames(item);
   const fav = isItemFavorite(item, favoriteOverrides);
+  const providerDomains = getMediaProviderDomains(item, { fallbackProvider });
 
   const triggerPlay = () => {
     if (onPlay) onPlay();
@@ -123,6 +127,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
           ) : null}
         </div>
         <div className="mt-0.5 flex items-center gap-1.5 truncate text-sm text-neutral-400">
+          <ProviderIcons domains={providerDomains} className="h-3.5 w-3.5" />
           {item.artists && item.artists.length > 0 ? (
             <span
               onClick={(e) => {

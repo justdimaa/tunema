@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Disc3,
   KeyRound,
   Layers,
+  Loader2,
   Plus,
   RefreshCw,
   Search,
@@ -16,6 +17,7 @@ import { maClient } from "../api/maClient";
 import type { ProviderManifest, ProviderType } from "../api/types";
 import { useStore } from "../store/useStore";
 import { ConfigFlowModal, type FlowMode } from "../components/ConfigFlowModal";
+import { ProviderIcon } from "../components/ProviderIcon";
 
 type CategoryTab = "music" | "player" | "metadata" | "plugin";
 
@@ -43,6 +45,8 @@ export const ProvidersPage: React.FC = () => {
   const providers = useStore((s) => s.providers);
   const providerConfigs = useStore((s) => s.providerConfigs);
   const manifests = useStore((s) => s.manifests);
+  const connection = useStore((s) => s.connection);
+  const loadProviderIcons = useStore((s) => s.loadProviderIcons);
   const refreshProviders = useStore((s) => s.refreshProviders);
   const refreshCoreState = useStore((s) => s.refreshCoreState);
   const toast = useStore((s) => s.toast);
@@ -50,6 +54,12 @@ export const ProvidersPage: React.FC = () => {
   const [category, setCategory] = useState<CategoryTab>("music");
   const [galleryQuery, setGalleryQuery] = useState("");
   const [flowMode, setFlowMode] = useState<FlowMode | null>(null);
+  const [pendingRemove, setPendingRemove] = useState<{
+    instanceId: string;
+    domain: string;
+    name: string;
+    type: ProviderType;
+  } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const availabilityByInstance = useMemo(() => {
@@ -130,6 +140,31 @@ export const ProvidersPage: React.FC = () => {
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [manifests, category, configuredDomains, galleryQuery]);
 
+  // Batch-load official runtime icons from Music Assistant for the active category
+  useEffect(() => {
+    if (connection !== "ready") return;
+    const domains = [
+      ...configuredInCategory.map((c) => c.domain),
+      ...availableManifests.map((m) => m.domain),
+    ];
+    if (domains.length > 0) {
+      void loadProviderIcons(domains);
+    }
+  }, [connection, configuredInCategory, availableManifests, loadProviderIcons]);
+
+  // Close remove confirmation dialog with Escape
+  useEffect(() => {
+    if (!pendingRemove) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setPendingRemove(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pendingRemove]);
+
   const handleSync = async (instanceId: string, name: string) => {
     setBusyId(instanceId);
     try {
@@ -156,22 +191,22 @@ export const ProvidersPage: React.FC = () => {
     }
   };
 
-  const handleRemove = async (instanceId: string, name: string) => {
-    if (!window.confirm(`Remove "${name}" from Music Assistant?`)) return;
+  const confirmRemove = async () => {
+    if (!pendingRemove) return;
+    const { instanceId, name } = pendingRemove;
     setBusyId(instanceId);
     try {
       await maClient.send("config/providers/remove", { instance_id: instanceId });
       await refreshProviders();
       await refreshCoreState();
       toast(`Removed ${name}`, "info");
+      setPendingRemove(null);
     } catch (err) {
       toast(err instanceof Error ? err.message : "Could not remove provider", "error");
     } finally {
       setBusyId(null);
     }
   };
-
-  const ActiveCategoryIcon = CATEGORY_META[category].icon;
 
   return (
     <div className="px-page-safe pt-top-bar pb-mobile-dock min-h-full">
@@ -240,7 +275,11 @@ export const ProvidersPage: React.FC = () => {
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex min-w-0 items-start gap-3.5">
                           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] border border-white/12 bg-white/[0.08] text-white/85 shadow-sm">
-                            <ActiveCategoryIcon className="h-5 w-5" />
+                            <ProviderIcon
+                              domain={item.domain}
+                              category={item.type}
+                              className="h-6 w-6"
+                            />
                           </div>
                           <div className="min-w-0">
                             <h3 className="truncate text-base font-semibold leading-snug text-white">
@@ -266,7 +305,14 @@ export const ProvidersPage: React.FC = () => {
                         <button
                           type="button"
                           disabled={busy}
-                          onClick={() => void handleRemove(item.instanceId, item.name)}
+                          onClick={() =>
+                            setPendingRemove({
+                              instanceId: item.instanceId,
+                              domain: item.domain,
+                              name: item.name,
+                              type: item.type,
+                            })
+                          }
                           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.05] text-white/50 transition hover:bg-red-500/20 hover:text-red-300"
                           title="Remove provider"
                           aria-label={`Remove ${item.name}`}
@@ -390,12 +436,23 @@ export const ProvidersPage: React.FC = () => {
               >
                 <div>
                   <div className="flex items-center justify-between gap-3">
-                    <span className="truncate text-[15px] font-semibold text-white">{m.name}</span>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border border-white/12 bg-white/[0.08] shadow-sm">
+                        <ProviderIcon
+                          domain={m.domain}
+                          category={m.type}
+                          className="h-5 w-5"
+                        />
+                      </div>
+                      <span className="truncate text-[15px] font-semibold text-white">
+                        {m.name}
+                      </span>
+                    </div>
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/12 bg-white/[0.09] text-white transition group-hover:border-white group-hover:bg-white group-hover:text-black">
                       <Plus className="h-4 w-4" />
                     </span>
                   </div>
-                  <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-white/55">
+                  <p className="mt-2.5 line-clamp-2 text-sm leading-relaxed text-white/55">
                     {m.description || m.domain}
                   </p>
                 </div>
@@ -405,6 +462,70 @@ export const ProvidersPage: React.FC = () => {
         </section>
 
         <ConfigFlowModal mode={flowMode} onClose={() => setFlowMode(null)} />
+
+        {/* Liquid Glass confirmation dialog before removing a provider */}
+        {pendingRemove && (
+          <div
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+            onClick={() => !busyId && setPendingRemove(null)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              onClick={(e) => e.stopPropagation()}
+              className="liquid-glass-stage animate-speaker-dock flex w-full flex-col overflow-hidden rounded-t-[28px] sm:max-w-md sm:rounded-[28px]"
+            >
+              <div className="flex items-center justify-between gap-3 px-6 py-4">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border border-white/12 bg-white/[0.08]">
+                    <ProviderIcon
+                      domain={pendingRemove.domain}
+                      category={pendingRemove.type}
+                      className="h-5 w-5"
+                    />
+                  </div>
+                  <h2 className="truncate text-lg font-bold tracking-tight text-white">
+                    Remove {pendingRemove.name}?
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  disabled={Boolean(busyId)}
+                  onClick={() => setPendingRemove(null)}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-white/75 transition hover:bg-white/[0.18] hover:text-white"
+                  aria-label="Close"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="mx-6 h-px bg-gradient-to-r from-transparent via-white/[0.14] to-transparent" />
+              <div className="px-6 py-5 text-sm leading-relaxed text-white/70">
+                This will disconnect <strong className="text-white">{pendingRemove.name}</strong>{" "}
+                from Music Assistant and remove its saved configuration. You can add it again later.
+              </div>
+              <div className="mx-6 h-px bg-gradient-to-r from-transparent via-white/[0.12] to-transparent" />
+              <div className="flex items-center justify-end gap-2 px-6 pt-3.5 pb-[calc(0.875rem+var(--safe-bottom))] sm:pb-4">
+                <button
+                  type="button"
+                  disabled={Boolean(busyId)}
+                  onClick={() => setPendingRemove(null)}
+                  className="rounded-full px-4 py-2 text-sm font-medium text-white/75 transition hover:bg-white/10 hover:text-white"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(busyId)}
+                  onClick={() => void confirmRemove()}
+                  className="inline-flex items-center gap-2 rounded-full bg-red-500 px-5 py-2 text-sm font-semibold text-white shadow-md transition hover:bg-red-400 disabled:opacity-50"
+                >
+                  {busyId && <Loader2 className="h-4 w-4 animate-spin" />}
+                  Remove
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

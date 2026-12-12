@@ -5,6 +5,7 @@ import type { MediaItem } from "../api/types";
 import { useStore } from "../store/useStore";
 import { providerBadgeLabel } from "../utils/format";
 import { MediaCard } from "../components/MediaCard";
+import { ProviderIcon, normalizeProviderDomain } from "../components/ProviderIcon";
 import { TrackRow } from "../components/TrackRow";
 
 interface Crumb {
@@ -126,6 +127,8 @@ export const ExplorePage: React.FC = () => {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                 {folders.map((f, idx) => {
                   const providerLabel = providerBadgeLabel(f.provider);
+                  const rootProviderDomain =
+                    currentPath === "root" ? normalizeProviderDomain(f.provider) : null;
                   return (
                     <button
                       key={`${f.path || f.uri}-${idx}`}
@@ -134,7 +137,15 @@ export const ExplorePage: React.FC = () => {
                       className="liquid-glass-card-interactive group flex items-center gap-3.5 rounded-[20px] px-4 py-3.5 text-left"
                     >
                       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] border border-white/12 bg-white/[0.08] text-white/85 transition group-hover:bg-white/[0.14] group-hover:text-white">
-                        <Folder className="h-5 w-5" />
+                        {rootProviderDomain ? (
+                          <ProviderIcon
+                            domain={rootProviderDomain}
+                            category="music"
+                            className="h-5 w-5"
+                          />
+                        ) : (
+                          <Folder className="h-5 w-5" />
+                        )}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[15px] font-semibold text-white">{f.name}</div>

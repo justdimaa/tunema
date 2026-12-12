@@ -21,6 +21,7 @@ import {
   playlistOrderByParam,
   sanitizeSidebarPrefsClient,
 } from "../utils/playlists";
+import { normalizeProviderDomain, normalizeSvgDataUriForDark } from "../utils/providers";
 import type {
   MediaItem,
   Player,
@@ -574,10 +575,14 @@ export const useStore = create<TuneMAState>((set, get) => ({
       const activePlayerId = pickInitialPlayer(playersList || [], localId);
 
       set({ players, queues, providers: providers || [], manifests, activePlayerId });
-      const musicDomains = (providers || [])
-        .filter((p) => p.type === "music")
-        .map((p) => p.domain);
-      void get().loadProviderIcons(musicDomains);
+      const configuredDomains = Array.from(
+        new Set(
+          (providers || [])
+            .map((p) => normalizeProviderDomain(p.domain))
+            .filter((d): d is string => Boolean(d))
+        )
+      );
+      void get().loadProviderIcons(configuredDomains);
       if (activePlayerId) {
         if (localId && activePlayerId === localId && !get().sendspin.connected) {
           // Silently reconnect the already-selected browser player on page load
@@ -638,33 +643,52 @@ export const useStore = create<TuneMAState>((set, get) => ({
 
   loadProviderIcons: async (domains) => {
     const manifests = get().manifests;
-    const toFetch = domains.filter((d) => d && !providerIconAttempted.has(d));
+    const uniqueNormalized = Array.from(
+      new Set(
+        domains
+          .map((d) => normalizeProviderDomain(d))
+          .filter((d): d is string => Boolean(d))
+      )
+    );
+    const toFetch = uniqueNormalized.filter((d) => {
+      if (providerIconAttempted.has(d)) return false;
+      const m = manifests[d];
+      if (m && Array.isArray(m.icon_images) && m.icon_images.length === 0) {
+        providerIconAttempted.add(d);
+        return false;
+      }
+      return true;
+    });
     if (toFetch.length === 0) return;
     for (const d of toFetch) providerIconAttempted.add(d);
 
-    const results = await Promise.all(
-      toFetch.map(async (domain) => {
-        const variant = manifests[domain]?.icon_images?.includes("dark") ? "dark" : "default";
-        try {
-          const uri = await maClient.send<string>("providers/icon", {
-            provider: domain,
-            variant,
-          });
-          if (typeof uri === "string" && uri.startsWith("data:")) {
-            return [domain, uri] as const;
+    const BATCH_SIZE = 12;
+    for (let i = 0; i < toFetch.length; i += BATCH_SIZE) {
+      const batch = toFetch.slice(i, i + BATCH_SIZE);
+      const results = await Promise.all(
+        batch.map(async (domain) => {
+          const variant = manifests[domain]?.icon_images?.includes("dark") ? "dark" : "default";
+          try {
+            const uri = await maClient.send<string>("providers/icon", {
+              provider: domain,
+              variant,
+            });
+            if (typeof uri === "string" && uri.startsWith("data:")) {
+              return [domain, normalizeSvgDataUriForDark(uri)] as const;
+            }
+          } catch {
+            // Older MA versions without providers/icon fall back cleanly to built-in vector icons
           }
-        } catch {
-          // Older MA versions without providers/icon fall back cleanly to built-in vector icons
-        }
-        return null;
-      })
-    );
-    const fetched: Record<string, string> = {};
-    for (const entry of results) {
-      if (entry) fetched[entry[0]] = entry[1];
-    }
-    if (Object.keys(fetched).length > 0) {
-      set((st) => ({ providerIcons: { ...st.providerIcons, ...fetched } }));
+          return null;
+        })
+      );
+      const fetched: Record<string, string> = {};
+      for (const entry of results) {
+        if (entry) fetched[entry[0]] = entry[1];
+      }
+      if (Object.keys(fetched).length > 0) {
+        set((st) => ({ providerIcons: { ...st.providerIcons, ...fetched } }));
+      }
     }
   },
 

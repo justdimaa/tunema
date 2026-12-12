@@ -19,6 +19,7 @@ import { resolveImageUrl } from "../api/maClient";
 import { useStore } from "../store/useStore";
 import { computeElapsed, formatPlayerLabel, formatTime, playerCapabilities } from "../utils/format";
 import { isItemFavorite } from "../utils/playlists";
+import { ProviderIcons, getActivePlaybackProviderDomains } from "./ProviderIcon";
 import { EqBars } from "./SpeakerPicker";
 import { VolumeSlider } from "./VolumeSlider";
 
@@ -44,6 +45,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({ variant = "all" }) => {
   const favoriteOverrides = useStore((s) => s.favoriteOverrides);
   const pendingPlay = useStore((s) => s.pendingPlay);
   const sendspin = useStore((s) => s.sendspin);
+  const playlists = useStore((s) => s.playlists);
 
   const [nowSec, setNowSec] = useState(() => Date.now() / 1000);
   const [seekPreview, setSeekPreview] = useState<number | null>(null);
@@ -66,6 +68,10 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({ variant = "all" }) => {
   const speakerLabel = formatPlayerLabel(player, isLocal);
 
   const currentItem = queue?.current_item?.media_item;
+  const hasActiveMedia = Boolean(player?.current_media?.title || queue?.current_item);
+  const currentProviderDomains = hasActiveMedia
+    ? getActivePlaybackProviderDomains(player, queue, playlists)
+    : [];
   const title =
     player?.current_media?.title || queue?.current_item?.name || "Nothing playing";
   const artist =
@@ -175,7 +181,10 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({ variant = "all" }) => {
             </div>
             <div className="min-w-0 flex-1">
               <div className="truncate text-[15px] font-medium text-white">{title}</div>
-              <div className="truncate text-sm text-neutral-400">{artist}</div>
+              <div className="mt-0.5 flex items-center gap-1.5 truncate text-sm text-neutral-400">
+                <ProviderIcons domains={currentProviderDomains} className="h-3.5 w-3.5" />
+                <span className="truncate">{artist}</span>
+              </div>
             </div>
             {currentItem && (
               <button
@@ -301,6 +310,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({ variant = "all" }) => {
           <div className="min-w-0 flex-1">
             <div className="truncate text-[14px] font-medium leading-tight text-white">{title}</div>
             <div className="mt-0.5 flex items-center gap-1.5 truncate text-[13px] leading-tight text-white/65">
+              <ProviderIcons domains={currentProviderDomains} className="h-3.5 w-3.5" />
               <span className="truncate">{artist}</span>
               {hasPlayableTarget && artist !== speakerLabel && (
                 <>

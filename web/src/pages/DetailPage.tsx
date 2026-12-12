@@ -29,7 +29,7 @@ import {
 import { MediaCard } from "../components/MediaCard";
 import { PlaylistActionMenu } from "../components/PlaylistActionMenu";
 import type { PortalAnchor } from "../components/PortalMenu";
-import { ProviderIcon, getMediaProviderDomain } from "../components/ProviderIcon";
+import { ProviderIcons, getMediaProviderDomains } from "../components/ProviderIcon";
 import { EqBars } from "../components/SpeakerPicker";
 import { TrackRow } from "../components/TrackRow";
 
@@ -158,7 +158,9 @@ export const DetailPage: React.FC = () => {
       activePlayer,
       activeQueue
     );
-  const detailProviderDomain = isPlaylist ? getMediaProviderDomain(displayItem) : null;
+  const detailProviderDomains = getMediaProviderDomains(displayItem, {
+    knownPlaylists: isPlaylist ? storePlaylists : undefined,
+  });
 
   const addToLibrary = async () => {
     if (!displayItem?.uri) return;
@@ -203,9 +205,7 @@ export const DetailPage: React.FC = () => {
           </h1>
           {displayItem && (
             <p className="mt-2.5 inline-flex items-center justify-center gap-2 text-base text-neutral-300 sm:justify-start">
-              {detailProviderDomain && (
-                <ProviderIcon domain={detailProviderDomain} className="h-4 w-4" />
-              )}
+              <ProviderIcons domains={detailProviderDomains} className="h-4 w-4" />
               <span>
                 {isArtist ? artistNames(displayItem) || "Artist" : mediaSubtitle(displayItem)}
                 {tracks.length > 0 && ` • ${tracks.length} songs`}
@@ -337,6 +337,7 @@ export const DetailPage: React.FC = () => {
                       item={t}
                       index={idx}
                       showArt={detail.mediaType !== "album"}
+                      fallbackProvider={detailProviderDomains[0] ?? null}
                       isLoading={trackLoading}
                       isPlaying={trackPlaying}
                       onPlay={() =>

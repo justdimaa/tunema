@@ -5,7 +5,7 @@ import type { MediaItem } from "../api/types";
 import { useStore } from "../store/useStore";
 import { mediaSubtitle } from "../utils/format";
 import type { PortalAnchor } from "./PortalMenu";
-import { ProviderIcon } from "./ProviderIcon";
+import { ProviderIcons, getMediaProviderDomains } from "./ProviderIcon";
 import { EqBars } from "./SpeakerPicker";
 
 interface MediaCardProps {
@@ -16,6 +16,7 @@ interface MediaCardProps {
   isPlaying?: boolean;
   isLoading?: boolean;
   providerDomain?: string | null;
+  fallbackProvider?: string | null;
   subtitleOverride?: string;
   onOpenMenu?: (anchor: PortalAnchor) => void;
 }
@@ -28,12 +29,24 @@ export const MediaCard: React.FC<MediaCardProps> = ({
   isPlaying = false,
   isLoading = false,
   providerDomain,
+  fallbackProvider,
   subtitleOverride,
   onOpenMenu,
 }) => {
   const playMedia = useStore((s) => s.playMedia);
   const togglePlayPause = useStore((s) => s.togglePlayPause);
   const navigate = useStore((s) => s.navigate);
+  const storePlaylists = useStore((s) => s.playlists);
+
+  const resolvedProviderDomains =
+    providerDomain !== undefined
+      ? providerDomain
+        ? [providerDomain]
+        : []
+      : getMediaProviderDomains(item, {
+          fallbackProvider,
+          knownPlaylists: item.media_type === "playlist" ? storePlaylists : undefined,
+        });
 
   const img = resolveImageUrl(item, 384);
   const [imgBroken, setImgBroken] = useState(false);
@@ -189,7 +202,7 @@ export const MediaCard: React.FC<MediaCardProps> = ({
           }`}
         >
           {pinned && <Pin className="h-3 w-3 shrink-0 text-[#ff4e6a]" aria-label="Pinned" />}
-          {providerDomain && <ProviderIcon domain={providerDomain} className="h-3.5 w-3.5" />}
+          <ProviderIcons domains={resolvedProviderDomains} className="h-3.5 w-3.5" />
           <span className="line-clamp-1">{subtitleOverride ?? mediaSubtitle(item)}</span>
         </div>
       </div>

@@ -4,13 +4,15 @@ import {
   CheckCircle2,
   ExternalLink,
   Loader2,
+  Plus,
   SlidersHorizontal,
   X,
 } from "lucide-react";
 import { maClient } from "../api/maClient";
-import type { ConfigEntry, SetupFlowStep } from "../api/types";
+import type { ConfigEntry, ProviderStage, ProviderType, SetupFlowStep } from "../api/types";
 import { useStore } from "../store/useStore";
 import { ConfigEntryField, isEntryVisible } from "./ConfigEntryField";
+import { ProviderIcon } from "./ProviderIcon";
 
 export type FlowMode =
   | { kind: "setup"; domain: string; name: string }
@@ -33,12 +35,44 @@ function initValuesFromEntries(entries: ConfigEntry[]): Record<string, unknown> 
   return out;
 }
 
+function providerCategoryLabel(type: ProviderType | undefined): string {
+  switch (type) {
+    case "music":
+      return "Music source";
+    case "player":
+      return "Speaker & player";
+    case "metadata":
+      return "Metadata & lyrics";
+    case "plugin":
+      return "Plugin";
+    default:
+      return "Provider";
+  }
+}
+
+function stageNote(stage: ProviderStage | undefined): string | null {
+  switch (stage) {
+    case "experimental":
+      return "This provider is marked as experimental in Music Assistant and may require extra troubleshooting.";
+    case "alpha":
+      return "This provider is in early development in Music Assistant.";
+    case "unmaintained":
+      return "This provider is currently unmaintained upstream in Music Assistant.";
+    case "deprecated":
+      return "This provider is deprecated in Music Assistant and may be removed in a future update.";
+    default:
+      return null;
+  }
+}
+
 export const ConfigFlowModal: React.FC<ConfigFlowModalProps> = ({ mode, onClose }) => {
+  const manifests = useStore((s) => s.manifests);
   const refreshProviders = useStore((s) => s.refreshProviders);
   const refreshCoreState = useStore((s) => s.refreshCoreState);
   const refreshPlaylists = useStore((s) => s.refreshPlaylists);
   const toast = useStore((s) => s.toast);
 
+  const [setupConfirmed, setSetupConfirmed] = useState(false);
   const [step, setStep] = useState<SetupFlowStep | null>(null);
   const [editEntries, setEditEntries] = useState<ConfigEntry[]>([]);
   const [values, setValues] = useState<Record<string, unknown>>({});
@@ -47,8 +81,22 @@ export const ConfigFlowModal: React.FC<ConfigFlowModalProps> = ({ mode, onClose 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Reset modal state when a new provider / mode is selected; require explicit confirmation before setup
+  useEffect(() => {
+    setStep(null);
+    setEditEntries([]);
+    setValues({});
+    setShowAdvanced(false);
+    setError(null);
+    setSubmitting(false);
+    setLoading(false);
+    setSetupConfirmed(mode ? mode.kind !== "setup" : false);
+  }, [mode]);
+
   useEffect(() => {
     if (!mode) return;
+    if (mode.kind === "setup" && !setupConfirmed) return;
+
     let cancelled = false;
     setStep(null);
     setEditEntries([]);
@@ -79,6 +127,11 @@ export const ConfigFlowModal: React.FC<ConfigFlowModalProps> = ({ mode, onClose 
           if (!cancelled) {
             setStep(res);
             setValues(initValuesFromEntries(res.entries || []));
+            if (res.type === "finish") {
+              void refreshProviders();
+              void refreshCoreState();
+              toast(`${mode.name} added`, "success");
+            }
           }
         }
       } catch (err) {
@@ -93,7 +146,7 @@ export const ConfigFlowModal: React.FC<ConfigFlowModalProps> = ({ mode, onClose 
     return () => {
       cancelled = true;
     };
-  }, [mode]);
+  }, [mode, setupConfirmed, refreshProviders, refreshCoreState, toast]);
 
   // Poll flow step when waiting on an external OAuth/2FA tab or server progress step
   useEffect(() => {
@@ -134,6 +187,11 @@ export const ConfigFlowModal: React.FC<ConfigFlowModalProps> = ({ mode, onClose 
   }, [mode, step, onClose]);
 
   if (!mode) return null;
+
+  const manifest = manifests[mode.domain];
+  const awaitingSetupConfirm = mode.kind === "setup" && !setupConfirmed;
+  const isInstantAdd = manifest?.has_setup_flow === false;
+  const manifestStageNote = stageNote(manifest?.stage);
 
   const handleAbortAndClose = () => {
     if (step && step.type !== "finish" && step.type !== "abort") {
@@ -191,6 +249,7 @@ export const ConfigFlowModal: React.FC<ConfigFlowModalProps> = ({ mode, onClose 
         values,
       });
       const updated = await maClient.send<ConfigEntry[]>("config/providers/get_entries", {
+        provider_domain: mode.domain,
         instance_id: mode.instanceId,
       });
       setEditEntries(updated || []);
@@ -218,17 +277,32 @@ export const ConfigFlowModal: React.FC<ConfigFlowModalProps> = ({ mode, onClose 
         className="liquid-glass-stage animate-speaker-dock flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-[28px] sm:max-w-lg sm:rounded-[28px]"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4">
-          <div className="min-w-0">
-            <h2 className="truncate text-lg font-bold tracking-tight text-white">
-              {step?.title ||
-                (mode.kind === "setup"
-                  ? `Set up ${mode.name}`
-                  : mode.kind === "reconfigure"
-                    ? `Reconnect ${mode.name}`
-                    : `Configure ${mode.name}`)}
-            </h2>
-            <p className="mt-0.5 text-sm text-white/55">Provider settings</p>
+        <div className="flex items-center justify-between gap-3 px-6 py-4">
+          <div className="flex min-w-0 items-center gap-3.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border border-white/12 bg-white/[0.08] shadow-sm">
+              <ProviderIcon
+                domain={mode.domain}
+                category={manifest?.type}
+                className="h-5 w-5"
+              />
+            </div>
+            <div className="min-w-0">
+              <h2 className="truncate text-lg font-bold tracking-tight text-white">
+                {awaitingSetupConfirm
+                  ? `Add ${mode.name}?`
+                  : step?.title ||
+                    (mode.kind === "setup"
+                      ? `Set up ${mode.name}`
+                      : mode.kind === "reconfigure"
+                        ? `Reconnect ${mode.name}`
+                        : `Configure ${mode.name}`)}
+              </h2>
+              <p className="mt-0.5 text-sm text-white/55">
+                {awaitingSetupConfirm
+                  ? providerCategoryLabel(manifest?.type)
+                  : "Provider settings"}
+              </p>
+            </div>
           </div>
           <button
             type="button"
@@ -244,10 +318,43 @@ export const ConfigFlowModal: React.FC<ConfigFlowModalProps> = ({ mode, onClose 
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-6 py-5">
-          {loading ? (
+          {awaitingSetupConfirm ? (
+            <div className="space-y-4">
+              {manifest?.description && (
+                <p className="text-sm leading-relaxed text-white/80">{manifest.description}</p>
+              )}
+
+              <p className="text-sm leading-relaxed text-white/60">
+                {isInstantAdd
+                  ? `Are you sure you want to add ${mode.name} to Music Assistant? It will be enabled right away with default settings, and you can adjust or remove it anytime.`
+                  : `Are you sure you want to add ${mode.name} to Music Assistant? You'll configure its connection settings in the next step.`}
+              </p>
+
+              {manifestStageNote && (
+                <div className="rounded-2xl border border-amber-400/25 bg-amber-500/10 px-3.5 py-2.5 text-[13px] leading-relaxed text-amber-100/90">
+                  {manifestStageNote}
+                </div>
+              )}
+
+              {manifest?.documentation && (
+                <a
+                  href={manifest.documentation}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-white/70 transition hover:text-white"
+                >
+                  View documentation <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              )}
+            </div>
+          ) : loading ? (
             <div className="flex flex-col items-center justify-center gap-3 py-12 text-neutral-400">
               <Loader2 className="h-6 w-6 animate-spin text-white" />
-              <span className="text-sm">Loading configuration…</span>
+              <span className="text-sm">
+                {mode.kind === "setup" && isInstantAdd
+                  ? `Adding ${mode.name}…`
+                  : "Loading configuration…"}
+              </span>
             </div>
           ) : step?.type === "finish" ? (
             <div className="flex flex-col items-center gap-3 py-8 text-center">
@@ -353,8 +460,32 @@ export const ConfigFlowModal: React.FC<ConfigFlowModalProps> = ({ mode, onClose 
           )}
         </div>
 
+        {/* Footer for confirmation step */}
+        {awaitingSetupConfirm && (
+          <>
+            <div className="mx-6 h-px shrink-0 bg-gradient-to-r from-transparent via-white/[0.12] to-transparent" />
+            <div className="flex items-center justify-end gap-2 px-6 pt-3.5 pb-[calc(0.875rem+var(--safe-bottom))] sm:pb-4">
+              <button
+                type="button"
+                onClick={handleAbortAndClose}
+                className="rounded-full px-4 py-2 text-sm font-medium text-white/75 transition hover:bg-white/10 hover:text-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => setSetupConfirmed(true)}
+                className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2 text-sm font-semibold text-black shadow-md transition hover:bg-neutral-200"
+              >
+                <Plus className="h-4 w-4" />
+                {isInstantAdd ? "Add provider" : "Continue to setup"}
+              </button>
+            </div>
+          </>
+        )}
+
         {/* Footer for form / edit modes */}
-        {!loading && (!step || step.type === "form") && (
+        {!awaitingSetupConfirm && !loading && (!step || step.type === "form") && (
           <>
             <div className="mx-6 h-px shrink-0 bg-gradient-to-r from-transparent via-white/[0.12] to-transparent" />
             <div className="flex items-center justify-end gap-2 px-6 pt-3.5 pb-[calc(0.875rem+var(--safe-bottom))] sm:pb-4">
