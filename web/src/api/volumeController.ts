@@ -49,6 +49,41 @@ export function clampVolume(v: number): number {
   return Math.max(0, Math.min(100, Math.round(v)));
 }
 
+export interface RelativeDragResult {
+  volume: number;
+  nextAnchorX: number;
+  nextAnchorVol: number;
+}
+
+/**
+ * iOS-style relative drag volume math: dragging right/left adjusts from the
+ * starting volume regardless of where on the bar the pointer landed, and
+ * re-anchors cleanly at 0% / 100% so reversing direction responds immediately.
+ */
+export function computeRelativeDragVolume(
+  anchorX: number,
+  anchorVol: number,
+  currentX: number,
+  trackWidth: number
+): RelativeDragResult {
+  if (!Number.isFinite(trackWidth) || trackWidth <= 0) {
+    const safeVol = clampVolume(anchorVol);
+    return { volume: safeVol, nextAnchorX: anchorX, nextAnchorVol: safeVol };
+  }
+  const raw = anchorVol + ((currentX - anchorX) / trackWidth) * 100;
+  if (raw <= 0) {
+    return { volume: 0, nextAnchorX: currentX, nextAnchorVol: 0 };
+  }
+  if (raw >= 100) {
+    return { volume: 100, nextAnchorX: currentX, nextAnchorVol: 100 };
+  }
+  return {
+    volume: clampVolume(raw),
+    nextAnchorX: anchorX,
+    nextAnchorVol: anchorVol,
+  };
+}
+
 function loadRememberedVolumes(): Record<string, number> {
   try {
     if (typeof localStorage === "undefined") return {};

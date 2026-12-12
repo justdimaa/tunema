@@ -685,14 +685,6 @@ const DesktopSpeakerCard: React.FC<DesktopSpeakerCardProps> = ({
         />
       ) : null}
 
-      {/* Signature TuneMA hairline highlight on selected card */}
-      {selected && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-7 top-0 h-[2px] rounded-full bg-gradient-to-r from-[#ff1744] via-[#e5197c] to-[#9b3bff] opacity-90"
-        />
-      )}
-
       {/* Top row: Artwork/Icon + Room Name + Now Playing + Play/Pause */}
       <div className="relative z-10 flex items-center gap-3">
         <div className="relative h-[52px] w-[52px] shrink-0 overflow-hidden rounded-[14px] border border-white/10 bg-white/[0.08] shadow-md">
@@ -815,10 +807,10 @@ const DesktopSpeakerCard: React.FC<DesktopSpeakerCardProps> = ({
         )}
       </div>
 
-      {/* Bottom row: Full-width tactile Liquid Glass Volume Pill */}
+      {/* Bottom row: Full-width iOS-style relative-drag Liquid Glass Volume Pill */}
       <div className="relative z-10">
         {caps.canVolume && player.available ? (
-          <VolumeSlider player={player} variant="pill" showStepButtons />
+          <VolumeSlider player={player} variant="pill" />
         ) : (
           <div className="flex h-9 items-center justify-between rounded-full border border-white/[0.08] bg-white/[0.04] px-3.5 text-[13px] text-white/40">
             <span>{player.available ? "Fixed volume" : "Speaker offline"}</span>
@@ -865,13 +857,6 @@ const DesktopLocalStandbyCard: React.FC<DesktopLocalStandbyCardProps> = ({
       selected ? "liquid-glass-speaker-active" : "liquid-glass-speaker-card"
     }`}
   >
-    {selected && (
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-7 top-0 h-[2px] rounded-full bg-gradient-to-r from-[#ff1744] via-[#e5197c] to-[#9b3bff] opacity-90"
-      />
-    )}
-
     <div className="relative z-10 flex items-center gap-3">
       <div className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[14px] border border-white/10 bg-white/[0.08] text-white/85 shadow-md">
         {connecting ? (
@@ -1048,7 +1033,7 @@ const MobileSpeakerRow: React.FC<MobileSpeakerRowProps> = ({
 
       {caps.canVolume && player.available && (
         <div className="mt-3">
-          <VolumeSlider player={player} variant="pill" showStepButtons />
+          <VolumeSlider player={player} variant="pill" />
         </div>
       )}
     </div>

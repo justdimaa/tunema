@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Minus, Plus, Volume1, Volume2, VolumeX } from "lucide-react";
 import type { Player } from "../api/types";
+import { computeRelativeDragVolume } from "../api/volumeController";
 import { useStore, volumeController } from "../store/useStore";
 
 interface VolumeSliderProps {
@@ -20,6 +21,14 @@ export const VolumeSlider: React.FC<VolumeSliderProps> = ({
 }) => {
   const toggleMute = useStore((s) => s.toggleMute);
   const trackRef = useRef<HTMLDivElement>(null);
+  const relativeDragRef = useRef<{
+    pointerId: number;
+    anchorX: number;
+    anchorVol: number;
+    currentVol: number;
+    moved: boolean;
+  } | null>(null);
+  const lineDragPointerRef = useRef<number | null>(null);
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -28,7 +37,7 @@ export const VolumeSlider: React.FC<VolumeSliderProps> = ({
 
   const view = volumeController.getView(player);
   const muted = Boolean(player.volume_muted);
-  const effectiveVol = muted ? 0 : view.displayVolume;
+  const effectiveVol = muted && !view.isDragging ? 0 : view.displayVolume;
 
   const valueFromClientX = (clientX: number): number => {
     const el = trackRef.current;
@@ -41,22 +50,76 @@ export const VolumeSlider: React.FC<VolumeSliderProps> = ({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.stopPropagation();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Some environments / touch drivers don't support setPointerCapture
+    }
+    if (variant === "pill") {
+      // iOS-style relative drag: never jump volume to the touched position
+      relativeDragRef.current = {
+        pointerId: e.pointerId,
+        anchorX: e.clientX,
+        anchorVol: effectiveVol,
+        currentVol: effectiveVol,
+        moved: false,
+      };
+      return;
+    }
+    lineDragPointerRef.current = e.pointerId;
     const next = valueFromClientX(e.clientX);
     volumeController.beginDrag(player, next);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    if (variant === "pill") {
+      const drag = relativeDragRef.current;
+      const el = trackRef.current;
+      if (!drag || drag.pointerId !== e.pointerId || !el) return;
+      e.stopPropagation();
+      if (!drag.moved && Math.abs(e.clientX - drag.anchorX) < 2) return;
+      if (!drag.moved) {
+        drag.moved = true;
+        volumeController.beginDrag(player, drag.anchorVol);
+      }
+      const rect = el.getBoundingClientRect();
+      const res = computeRelativeDragVolume(drag.anchorX, drag.anchorVol, e.clientX, rect.width);
+      drag.anchorX = res.nextAnchorX;
+      drag.anchorVol = res.nextAnchorVol;
+      drag.currentVol = res.volume;
+      volumeController.updateDrag(player, res.volume);
+      return;
+    }
+    if (lineDragPointerRef.current !== e.pointerId) return;
     e.stopPropagation();
     const next = valueFromClientX(e.clientX);
     volumeController.updateDrag(player, next);
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore release errors
+    }
+    if (variant === "pill") {
+      const drag = relativeDragRef.current;
+      if (!drag || drag.pointerId !== e.pointerId) return;
+      e.stopPropagation();
+      relativeDragRef.current = null;
+      if (drag.moved) {
+        volumeController.endDrag(player, drag.currentVol);
+        if (muted && drag.currentVol > 0) {
+          void toggleMute(player.player_id);
+        }
+      }
+      return;
+    }
+    if (lineDragPointerRef.current !== e.pointerId) return;
     e.stopPropagation();
-    e.currentTarget.releasePointerCapture(e.pointerId);
+    lineDragPointerRef.current = null;
     const next = valueFromClientX(e.clientX);
     volumeController.endDrag(player, next);
   };
@@ -79,20 +142,24 @@ export const VolumeSlider: React.FC<VolumeSliderProps> = ({
   };
 
   const VolumeIcon =
-    muted || effectiveVol === 0 ? VolumeX : effectiveVol < 50 ? Volume1 : Volume2;
+    (muted && !view.isDragging) || effectiveVol === 0
+      ? VolumeX
+      : effectiveVol < 50
+        ? Volume1
+        : Volume2;
 
   if (variant === "pill") {
     return (
       <div
-        className={`flex items-center gap-1.5 select-none ${className}`}
+        className={`flex items-center gap-2 select-none ${className}`}
         onWheel={handleWheel}
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           onClick={() => void toggleMute(player.player_id)}
-          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition ${
-            muted
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition ${
+            muted && !view.isDragging
               ? "bg-[#ff1744]/20 text-[#ff5c7a] hover:bg-[#ff1744]/30"
               : "bg-white/[0.07] text-white/80 hover:bg-white/[0.16] hover:text-white"
           }`}
@@ -101,18 +168,6 @@ export const VolumeSlider: React.FC<VolumeSliderProps> = ({
         >
           <VolumeIcon className="h-4 w-4" />
         </button>
-
-        {showStepButtons && (
-          <button
-            type="button"
-            onClick={() => volumeController.nudge(player, -5)}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-white/75 transition hover:bg-white/[0.16] hover:text-white active:scale-95"
-            aria-label="Volume down"
-            title="Volume -5%"
-          >
-            <Minus className="h-3.5 w-3.5" />
-          </button>
-        )}
 
         <div
           ref={trackRef}
@@ -127,36 +182,25 @@ export const VolumeSlider: React.FC<VolumeSliderProps> = ({
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
           onKeyDown={handleKeyDown}
-          className="liquid-glass-volume-track group relative flex h-9 min-w-[96px] flex-1 cursor-pointer touch-none items-center overflow-hidden rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+          className={`liquid-glass-volume-track group relative flex h-9 min-w-[120px] flex-1 cursor-grab touch-none items-center overflow-hidden rounded-full outline-none transition-transform focus-visible:ring-2 focus-visible:ring-white/40 active:cursor-grabbing ${
+            view.isDragging ? "scale-[1.015]" : ""
+          }`}
+          title="Drag left or right to adjust volume"
         >
           <div
-            className={`pointer-events-none absolute inset-y-0 left-0 rounded-l-full transition-[background-color,opacity] ${
-              effectiveVol >= 97 ? "rounded-r-full" : "rounded-r-[8px]"
-            } ${
+            className={`pointer-events-none absolute inset-y-0 left-0 transition-[background-color,opacity] ${
               view.isDragging
-                ? "bg-gradient-to-r from-[#ff1744]/85 via-[#e5197c]/85 to-[#9b3bff]/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.38)]"
-                : "bg-gradient-to-r from-white/24 via-white/34 to-white/44 shadow-[inset_0_1px_0_rgba(255,255,255,0.34)] group-hover:from-white/28 group-hover:to-white/50"
+                ? "bg-gradient-to-r from-[#ff1744]/85 via-[#e5197c]/85 to-[#9b3bff]/85"
+                : "bg-gradient-to-r from-white/24 via-white/34 to-white/46 group-hover:from-white/28 group-hover:to-white/52"
             }`}
             style={{ width: `${effectiveVol}%` }}
           />
-          <div className="pointer-events-none relative z-10 flex w-full items-center justify-end px-3">
+          <div className="pointer-events-none relative z-10 flex w-full items-center justify-end px-3.5">
             <span className="text-[13px] font-medium tabular-nums text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
-              {muted ? "Muted" : `${effectiveVol}%`}
+              {muted && !view.isDragging ? "Muted" : `${effectiveVol}%`}
             </span>
           </div>
         </div>
-
-        {showStepButtons && (
-          <button
-            type="button"
-            onClick={() => volumeController.nudge(player, 5)}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-white/75 transition hover:bg-white/[0.16] hover:text-white active:scale-95"
-            aria-label="Volume up"
-            title="Volume +5%"
-          >
-            <Plus className="h-3.5 w-3.5" />
-          </button>
-        )}
       </div>
     );
   }

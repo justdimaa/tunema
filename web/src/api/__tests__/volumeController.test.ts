@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { VolumeController } from "../volumeController";
+import { computeRelativeDragVolume, VolumeController } from "../volumeController";
 
 describe("VolumeController", () => {
   beforeEach(() => {
@@ -137,5 +137,30 @@ describe("VolumeController", () => {
     expect(setLocalSendspinVolume).toHaveBeenCalledWith("web-1", 55);
     expect(setLocalSendspinVolume).toHaveBeenCalledWith("web-1", 60);
     expect(setLocalSendspinVolume).toHaveBeenCalledWith("web-1", 65);
+  });
+
+  it("computes iOS-style relative drag deltas without jumping to pointer position", () => {
+    // Pointer landed anywhere (say x=180 on a 200px bar) while volume is 24%
+    const atTouch = computeRelativeDragVolume(180, 24, 180, 200);
+    expect(atTouch.volume).toBe(24);
+
+    // Drag right 40px (20% of track width) -> 24% + 20% = 44%
+    const right = computeRelativeDragVolume(180, 24, 220, 200);
+    expect(right.volume).toBe(44);
+    expect(right.nextAnchorX).toBe(180);
+
+    // Drag left 20px (10% of track width) -> 24% - 10% = 14%
+    const left = computeRelativeDragVolume(180, 24, 160, 200);
+    expect(left.volume).toBe(14);
+
+    // Overshooting 0% re-anchors cleanly so reversing right responds immediately
+    const floored = computeRelativeDragVolume(180, 24, 80, 200);
+    expect(floored).toEqual({ volume: 0, nextAnchorX: 80, nextAnchorVol: 0 });
+    const rebound = computeRelativeDragVolume(floored.nextAnchorX, floored.nextAnchorVol, 100, 200);
+    expect(rebound.volume).toBe(10);
+
+    // Overshooting 100% re-anchors cleanly too
+    const ceiling = computeRelativeDragVolume(100, 90, 200, 200);
+    expect(ceiling).toEqual({ volume: 100, nextAnchorX: 200, nextAnchorVol: 100 });
   });
 });
