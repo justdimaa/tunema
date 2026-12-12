@@ -43,16 +43,16 @@ export const ConfigEntryField: React.FC<ConfigEntryFieldProps> = ({
   const [reveal, setReveal] = useState(false);
 
   if (entry.type === "divider") {
-    return <hr className="my-2 border-white/10" />;
+    return <div className="my-2 h-px bg-gradient-to-r from-transparent via-white/[0.12] to-transparent" />;
   }
 
   if (entry.type === "alert") {
     return (
-      <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-3 text-sm leading-relaxed text-amber-200">
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+      <div className="flex items-start gap-2.5 rounded-2xl border border-amber-400/25 bg-amber-500/12 px-4 py-3 text-sm leading-relaxed text-amber-100">
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
         <div>
           {entry.label && <div className="font-semibold">{entry.label}</div>}
-          {entry.description && <div className="mt-0.5 text-amber-200/90">{entry.description}</div>}
+          {entry.description && <div className="mt-0.5 text-amber-100/85">{entry.description}</div>}
         </div>
       </div>
     );
@@ -60,28 +60,28 @@ export const ConfigEntryField: React.FC<ConfigEntryFieldProps> = ({
 
   if (entry.type === "label") {
     return (
-      <div className="rounded-xl bg-white/[0.04] px-3.5 py-3 text-sm leading-relaxed text-neutral-300">
+      <div className="rounded-2xl border border-white/[0.09] bg-white/[0.045] px-4 py-3 text-sm leading-relaxed text-white/75">
         {entry.label && <div className="font-medium text-white">{entry.label}</div>}
-        {entry.description && <div className="mt-1 text-neutral-400">{entry.description}</div>}
+        {entry.description && <div className="mt-1 text-white/55">{entry.description}</div>}
       </div>
     );
   }
 
   if (entry.type === "action") {
     return (
-      <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-3">
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.1] bg-white/[0.05] px-4 py-3">
         <div>
           <div className="text-sm font-medium text-white">
             {entry.label || entry.key.replace(/_/g, " ")}
           </div>
           {entry.description && (
-            <p className="mt-0.5 text-sm text-neutral-400">{entry.description}</p>
+            <p className="mt-0.5 text-sm text-white/55">{entry.description}</p>
           )}
         </div>
         <button
           type="button"
           onClick={() => onInvokeAction?.(entry.action || entry.key)}
-          className="shrink-0 rounded-full bg-white px-4 py-2 text-sm font-medium text-black hover:bg-neutral-200"
+          className="shrink-0 rounded-full bg-white px-4 py-2 text-sm font-semibold text-black hover:bg-neutral-200"
         >
           {entry.action_label || entry.label || "Run"}
         </button>
@@ -91,13 +91,13 @@ export const ConfigEntryField: React.FC<ConfigEntryFieldProps> = ({
 
   if (entry.type === "pairing_code") {
     return (
-      <div className="rounded-xl border border-white/15 bg-black/50 p-4 text-center">
-        {entry.label && <div className="text-sm text-neutral-400">{entry.label}</div>}
+      <div className="rounded-2xl border border-white/15 bg-black/35 p-4 text-center">
+        {entry.label && <div className="text-sm text-white/60">{entry.label}</div>}
         <div className="mt-1.5 text-2xl font-bold tracking-widest text-white">
           {String(value ?? entry.default_value ?? "")}
         </div>
         {entry.description && (
-          <p className="mt-1.5 text-sm text-neutral-400">{entry.description}</p>
+          <p className="mt-1.5 text-sm text-white/60">{entry.description}</p>
         )}
       </div>
     );
@@ -108,11 +108,11 @@ export const ConfigEntryField: React.FC<ConfigEntryFieldProps> = ({
   if (entry.type === "boolean") {
     const checked = Boolean(value);
     return (
-      <div className="flex items-start justify-between gap-4 rounded-xl border border-white/[0.07] bg-white/[0.02] px-3.5 py-3">
+      <div className="flex items-start justify-between gap-4 rounded-2xl border border-white/[0.09] bg-white/[0.045] px-4 py-3">
         <div className="min-w-0">
           <div className="text-sm font-medium text-white">{label}</div>
           {entry.description && (
-            <p className="mt-0.5 text-sm leading-relaxed text-neutral-400">{entry.description}</p>
+            <p className="mt-0.5 text-[13px] leading-relaxed text-white/55">{entry.description}</p>
           )}
         </div>
         <button
@@ -192,10 +192,10 @@ export const ConfigEntryField: React.FC<ConfigEntryFieldProps> = ({
             const match = entry.options!.find((o) => String(o.value) === raw);
             onChange(entry.key, match ? match.value : raw);
           }}
-          className="w-full rounded-xl border border-white/12 bg-[#1a1a1a] px-3 py-2.5 text-sm text-white outline-none focus:border-white/40 disabled:opacity-50"
+          className="liquid-glass-field w-full rounded-2xl px-3.5 py-2.5 text-sm text-white outline-none disabled:opacity-50"
         >
           {entry.options!.map((opt) => (
-            <option key={String(opt.value)} value={String(opt.value)} className="bg-[#1a1a1a]">
+            <option key={String(opt.value)} value={String(opt.value)} className="bg-[#14141b] text-white">
               {opt.title}
             </option>
           ))}
@@ -213,7 +213,7 @@ export const ConfigEntryField: React.FC<ConfigEntryFieldProps> = ({
             if (raw === "") onChange(entry.key, null);
             else onChange(entry.key, entry.type === "float" ? parseFloat(raw) : parseInt(raw, 10));
           }}
-          className="w-full rounded-xl border border-white/12 bg-black/55 px-3 py-2 text-sm text-white outline-none focus:border-white/40 disabled:opacity-50"
+          className="liquid-glass-field w-full rounded-2xl px-3.5 py-2.5 text-sm text-white outline-none disabled:opacity-50"
         />
       ) : entry.type === "secure_string" ? (
         <div className="relative">
@@ -222,12 +222,12 @@ export const ConfigEntryField: React.FC<ConfigEntryFieldProps> = ({
             disabled={entry.read_only}
             value={String(value ?? "")}
             onChange={(e) => onChange(entry.key, e.target.value)}
-            className="w-full rounded-xl border border-white/12 bg-black/55 py-2 pl-3 pr-10 text-sm text-white outline-none focus:border-white/40 disabled:opacity-50"
+            className="liquid-glass-field w-full rounded-2xl py-2.5 pl-3.5 pr-10 text-sm text-white outline-none disabled:opacity-50"
           />
           <button
             type="button"
             onClick={() => setReveal((r) => !r)}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-white"
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-white/55 hover:text-white"
             aria-label={reveal ? "Hide secret" : "Show secret"}
           >
             {reveal ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -248,7 +248,7 @@ export const ConfigEntryField: React.FC<ConfigEntryFieldProps> = ({
             )
           }
           placeholder="Comma-separated values…"
-          className="w-full rounded-xl border border-white/12 bg-black/55 px-3 py-2 text-sm text-white outline-none focus:border-white/40 disabled:opacity-50"
+          className="liquid-glass-field w-full rounded-2xl px-3.5 py-2.5 text-sm text-white placeholder-white/40 outline-none disabled:opacity-50"
         />
       ) : (
         <input
@@ -256,12 +256,12 @@ export const ConfigEntryField: React.FC<ConfigEntryFieldProps> = ({
           disabled={entry.read_only}
           value={String(value ?? "")}
           onChange={(e) => onChange(entry.key, e.target.value)}
-          className="w-full rounded-xl border border-white/12 bg-black/55 px-3 py-2 text-sm text-white outline-none focus:border-white/40 disabled:opacity-50"
+          className="liquid-glass-field w-full rounded-2xl px-3.5 py-2.5 text-sm text-white outline-none disabled:opacity-50"
         />
       )}
 
       {entry.description && (
-        <p className="mt-1.5 text-xs leading-relaxed text-neutral-400">{entry.description}</p>
+        <p className="mt-1.5 text-[13px] leading-relaxed text-white/55">{entry.description}</p>
       )}
       {error && <p className="mt-1 text-sm text-red-400">{error}</p>}
     </div>

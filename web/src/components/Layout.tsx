@@ -360,7 +360,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                   {/* Desktop translucent liquid-glass search bar aligned with page content */}
                   <div className="pointer-events-auto hidden max-w-xl flex-1 lg:block 2xl:max-w-[640px]">
                     <div className="relative">
-                      <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/60" />
+                      <Search className="pointer-events-none absolute left-4 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-white/60" />
                       <input
                         ref={searchInputRef}
                         type="search"
@@ -498,12 +498,12 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
             <div
               key={t.id}
               onClick={() => dismissToast(t.id)}
-              className={`pointer-events-auto cursor-pointer rounded-xl border px-4 py-2.5 text-sm font-medium shadow-2xl backdrop-blur-md ${
+              className={`liquid-glass-popover pointer-events-auto cursor-pointer rounded-2xl px-4 py-2.5 text-sm font-medium ${
                 t.tone === "error"
-                  ? "border-red-500/35 bg-red-950/90 text-red-100"
+                  ? "border-red-400/35 text-red-100"
                   : t.tone === "success"
-                    ? "border-emerald-500/30 bg-[#181818]/95 text-white"
-                    : "border-white/15 bg-[#1a1a1a]/95 text-neutral-100"
+                    ? "border-emerald-400/30 text-white"
+                    : "text-white/90"
               }`}
             >
               {t.message}

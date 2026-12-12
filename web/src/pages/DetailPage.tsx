@@ -118,7 +118,7 @@ export const DetailPage: React.FC = () => {
       <button
         type="button"
         onClick={goBack}
-        className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] px-4 py-2 text-sm font-medium text-neutral-200 hover:bg-white/12 hover:text-white"
+        className="liquid-glass-chip inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-white/85 transition hover:text-white"
       >
         <ArrowLeft className="h-4 w-4" /> Back
       </button>
@@ -126,8 +126,8 @@ export const DetailPage: React.FC = () => {
       {/* Hero header */}
       <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-end">
         <div
-          className={`h-48 w-48 shrink-0 overflow-hidden bg-[#1a1a1a] shadow-2xl sm:h-56 sm:w-56 ${
-            isArtist ? "rounded-full" : "rounded-2xl"
+          className={`h-48 w-48 shrink-0 overflow-hidden border border-white/12 bg-white/[0.06] shadow-[0_24px_60px_rgba(0,0,0,0.65)] sm:h-56 sm:w-56 ${
+            isArtist ? "rounded-full" : "rounded-[22px]"
           }`}
         >
           {art ? (
@@ -174,7 +174,7 @@ export const DetailPage: React.FC = () => {
                   const shuffled = [...tracks].sort(() => Math.random() - 0.5);
                   void playMedia(shuffled, "replace");
                 }}
-                className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.06] px-5 py-2.5 text-sm font-semibold text-white hover:bg-white/15"
+                className="liquid-glass-chip inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white transition"
               >
                 <Shuffle className="h-4 w-4" /> Shuffle
               </button>
@@ -184,7 +184,7 @@ export const DetailPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => void playMedia(item, "replace", true)}
-                className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.06] px-5 py-2.5 text-sm font-semibold text-white hover:bg-white/15"
+                className="liquid-glass-chip inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white transition"
               >
                 <Radio className="h-4 w-4" /> Radio
               </button>
@@ -194,8 +194,8 @@ export const DetailPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => void toggleFavorite(item)}
-                className={`flex h-10 w-10 items-center justify-center rounded-full border border-white/15 hover:bg-white/10 ${
-                  item.favorite ? "text-[#ff0033]" : "text-neutral-300"
+                className={`liquid-glass-orb flex h-10 w-10 items-center justify-center rounded-full transition ${
+                  item.favorite ? "text-[#ff1744]" : "text-white/80 hover:text-white"
                 }`}
                 aria-label="Favorite"
               >
@@ -207,7 +207,7 @@ export const DetailPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => void addToLibrary()}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-4 py-2 text-sm font-medium text-neutral-200 hover:bg-white/10 hover:text-white"
+                className="liquid-glass-chip inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-white/85 transition hover:text-white"
               >
                 <Plus className="h-4 w-4" /> Save to library
               </button>

@@ -154,20 +154,20 @@ export const NowPlayingSheet: React.FC = () => {
       style={{ backgroundImage: paletteGradient(player?.current_media?.palette) }}
     >
       {/* Top bar */}
-      <div className="flex shrink-0 items-center justify-between pb-3 pl-[calc(1rem+var(--safe-left))] pr-[calc(1rem+var(--safe-right))] pt-[calc(0.75rem+var(--safe-top))] lg:pl-8 lg:pr-8 lg:pt-3">
+      <div className="flex shrink-0 items-center justify-between pb-3 pl-[calc(1rem+var(--safe-left))] pr-[calc(1rem+var(--safe-right))] pt-[calc(0.75rem+var(--safe-top))] lg:pl-8 lg:pr-8 lg:pt-4">
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="flex h-10 w-10 items-center justify-center rounded-full text-neutral-200 hover:bg-white/10"
+          className="liquid-glass-orb flex h-10 w-10 items-center justify-center rounded-full text-white/85 transition hover:text-white active:scale-95"
           aria-label="Close Now Playing"
         >
-          <ChevronDown className="h-6 w-6" />
+          <ChevronDown className="h-5 w-5" />
         </button>
 
         <button
           type="button"
           onClick={() => setSpeakerPickerOpen(true)}
-          className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.08] px-4 py-1.5 text-sm font-medium text-white backdrop-blur-md hover:bg-white/15 lg:hidden"
+          className="liquid-glass-chip inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium text-white transition lg:hidden"
         >
           {isPlaying ? (
             <EqBars className="h-3" />
@@ -303,38 +303,41 @@ export const NowPlayingSheet: React.FC = () => {
             </div>
 
             {player && caps.canVolume && (
-              <div className="mt-4 rounded-2xl border border-white/[0.08] bg-white/[0.04] px-3 py-1.5">
-                <VolumeSlider player={player} showStepButtons />
+              <div className="liquid-glass-card mt-4 rounded-[20px] px-3 py-2">
+                <VolumeSlider player={player} variant="pill" />
               </div>
             )}
           </div>
         </div>
 
         {/* Right: Tabbed Up Next / Lyrics / Related */}
-        <div className="flex min-h-[340px] flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-black/35 backdrop-blur-md lg:h-full lg:max-h-[76dvh]">
-          <div className="grid grid-cols-3 border-b border-white/[0.08]">
-            {(
-              [
-                { id: "upnext", label: "Up Next", icon: ListMusic },
-                { id: "lyrics", label: "Lyrics", icon: Mic2 },
-                { id: "related", label: "Related", icon: Radio },
-              ] as const
-            ).map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setTab(id)}
-                className={`flex items-center justify-center gap-2 border-b-2 py-3.5 text-sm font-medium transition ${
-                  tab === id
-                    ? "border-white text-white"
-                    : "border-transparent text-neutral-400 hover:text-neutral-200"
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                {label}
-              </button>
-            ))}
+        <div className="liquid-glass-panel flex min-h-[340px] flex-col overflow-hidden rounded-[26px] lg:h-full lg:max-h-[76dvh]">
+          <div className="p-2.5">
+            <div className="grid grid-cols-3 gap-1 rounded-full bg-white/[0.06] p-1">
+              {(
+                [
+                  { id: "upnext", label: "Up Next", icon: ListMusic },
+                  { id: "lyrics", label: "Lyrics", icon: Mic2 },
+                  { id: "related", label: "Related", icon: Radio },
+                ] as const
+              ).map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setTab(id)}
+                  className={`flex items-center justify-center gap-2 rounded-full py-2 text-sm font-medium transition ${
+                    tab === id
+                      ? "liquid-glass-nav-active text-white"
+                      : "text-white/60 hover:text-white/90"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
+          <div className="mx-4 h-px shrink-0 bg-gradient-to-r from-transparent via-white/[0.12] to-transparent" />
 
           <div className="flex-1 overflow-y-auto p-3">
             {tab === "upnext" && (

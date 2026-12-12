@@ -192,7 +192,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
               />
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="absolute right-0 top-9 z-40 w-48 overflow-hidden rounded-xl border border-white/10 bg-[#1e1e1e] py-1 shadow-2xl"
+                className="liquid-glass-popover absolute right-0 top-9 z-40 w-52 overflow-hidden rounded-2xl p-1.5"
               >
                 <button
                   type="button"
@@ -200,7 +200,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
                     setMenuOpen(false);
                     void playMedia(item, "next");
                   }}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm text-neutral-200 hover:bg-white/10"
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-white/85 transition hover:bg-white/[0.12] hover:text-white"
                 >
                   <ListStart className="h-4 w-4" /> Play next
                 </button>
@@ -210,7 +210,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
                     setMenuOpen(false);
                     void playMedia(item, "add");
                   }}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm text-neutral-200 hover:bg-white/10"
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-white/85 transition hover:bg-white/[0.12] hover:text-white"
                 >
                   <ListEnd className="h-4 w-4" /> Add to queue
                 </button>
@@ -220,7 +220,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
                     setMenuOpen(false);
                     void playMedia(item, "replace", true);
                   }}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm text-neutral-200 hover:bg-white/10"
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-white/85 transition hover:bg-white/[0.12] hover:text-white"
                 >
                   <Radio className="h-4 w-4" /> Start radio mix
                 </button>
@@ -230,7 +230,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
                     setMenuOpen(false);
                     void toggleFavorite(item);
                   }}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm text-neutral-200 hover:bg-white/10"
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-white/85 transition hover:bg-white/[0.12] hover:text-white"
                 >
                   <Heart className="h-4 w-4" />{" "}
                   {item.favorite ? "Remove from favorites" : "Add to favorites"}

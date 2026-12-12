@@ -31,7 +31,7 @@ const Shelf: React.FC<{
           <button
             type="button"
             onClick={() => scrollBy(-1)}
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-white/12 bg-white/[0.04] text-neutral-300 transition hover:bg-white/15 hover:text-white"
+            className="liquid-glass-orb flex h-8 w-8 items-center justify-center rounded-full text-white/75 transition hover:text-white active:scale-95"
             aria-label={`Scroll ${title} left`}
           >
             <ChevronLeft className="h-4 w-4" />
@@ -39,7 +39,7 @@ const Shelf: React.FC<{
           <button
             type="button"
             onClick={() => scrollBy(1)}
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-white/12 bg-white/[0.04] text-neutral-300 transition hover:bg-white/15 hover:text-white"
+            className="liquid-glass-orb flex h-8 w-8 items-center justify-center rounded-full text-white/75 transition hover:text-white active:scale-95"
             aria-label={`Scroll ${title} right`}
           >
             <ChevronRight className="h-4 w-4" />
@@ -139,7 +139,7 @@ export const HomePage: React.FC = () => {
   return (
     <div className="px-page-safe pt-top-bar pb-mobile-dock min-h-full">
       <div className="w-full max-w-[1920px] space-y-8">
-        {/* YT Music horizontal filter chips */}
+        {/* Unified Liquid Glass horizontal filter pills */}
         <div className="flex items-center justify-between gap-3">
           <div className="no-scrollbar flex items-center gap-2 overflow-x-auto py-0.5">
             {chips.map((c) => {
@@ -149,10 +149,10 @@ export const HomePage: React.FC = () => {
                   key={c.id}
                   type="button"
                   onClick={() => setSelectedChip(c.id)}
-                  className={`shrink-0 rounded-lg px-3.5 py-1.5 text-sm font-medium transition ${
+                  className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition ${
                     active
-                      ? "bg-white text-black"
-                      : "border border-white/10 bg-white/[0.07] text-neutral-200 hover:bg-white/[0.14]"
+                      ? "bg-white text-black shadow-md"
+                      : "liquid-glass-chip text-white/80 hover:text-white"
                   }`}
                 >
                   {c.label}
@@ -165,7 +165,7 @@ export const HomePage: React.FC = () => {
             type="button"
             onClick={() => void refreshRecommendations(true)}
             disabled={loading}
-            className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-full text-neutral-400 transition hover:bg-white/10 hover:text-white sm:flex"
+            className="liquid-glass-orb hidden h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/75 transition hover:text-white active:scale-95 sm:flex"
             title="Refresh home feed"
             aria-label="Refresh home feed"
           >
@@ -195,7 +195,7 @@ export const HomePage: React.FC = () => {
 
         {/* Empty / fresh Music Assistant onboarding */}
         {!loading && recommendations.length === 0 && (
-          <div className="mx-auto max-w-lg rounded-3xl border border-white/10 bg-white/[0.03] p-8 text-center">
+          <div className="liquid-glass-card mx-auto max-w-lg rounded-[26px] p-8 text-center">
             <Sparkles className="mx-auto h-10 w-10 text-neutral-300" />
             <h2 className="mt-4 text-xl font-bold text-white">Welcome to TuneMA</h2>
             <p className="mt-2 text-sm text-neutral-400">

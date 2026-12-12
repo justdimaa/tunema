@@ -78,14 +78,14 @@ export const SearchPage: React.FC = () => {
       {/* Mobile inline search input + scope toggle */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="relative flex-1 lg:hidden">
-          <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+          <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-white/55" />
           <input
             type="search"
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search songs, albums, artists…"
-            className="w-full rounded-full border border-white/12 bg-white/[0.08] py-2.5 pl-10 pr-4 text-sm text-white placeholder-neutral-400 outline-none focus:border-white/35"
+            className="liquid-glass-input w-full rounded-full py-2.5 pl-10 pr-4 text-sm text-white placeholder-white/45 outline-none transition"
           />
         </div>
 
@@ -93,10 +93,10 @@ export const SearchPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setLibraryOnly(false)}
-            className={`rounded-lg px-3.5 py-1.5 text-sm font-medium transition ${
+            className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
               !libraryOnly
-                ? "bg-white text-black"
-                : "bg-white/[0.07] text-neutral-300 hover:bg-white/15"
+                ? "bg-white text-black shadow-md"
+                : "liquid-glass-chip text-white/80 hover:text-white"
             }`}
           >
             All Providers
@@ -104,10 +104,10 @@ export const SearchPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setLibraryOnly(true)}
-            className={`rounded-lg px-3.5 py-1.5 text-sm font-medium transition ${
+            className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
               libraryOnly
-                ? "bg-white text-black"
-                : "bg-white/[0.07] text-neutral-300 hover:bg-white/15"
+                ? "bg-white text-black shadow-md"
+                : "liquid-glass-chip text-white/80 hover:text-white"
             }`}
           >
             Library Only
@@ -133,7 +133,7 @@ export const SearchPage: React.FC = () => {
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-[360px_1fr]">
             {topResult && (
               <section className="space-y-3">
-                <h2 className="text-lg font-bold text-white">Top result</h2>
+                <h2 className="text-lg font-bold tracking-tight text-white">Top result</h2>
                 <div
                   onClick={() => {
                     if (
@@ -152,12 +152,20 @@ export const SearchPage: React.FC = () => {
                       void playMedia(topResult, "replace", false, results?.tracks);
                     }
                   }}
-                  className="cursor-pointer rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.1] to-white/[0.03] p-5 transition hover:border-white/20 hover:bg-white/[0.11]"
+                  className="liquid-glass-card-interactive relative cursor-pointer overflow-hidden rounded-[24px] p-5"
                 >
-                  <div className="flex items-center gap-4">
+                  {resolveImageUrl(topResult, 256) && (
+                    <img
+                      src={resolveImageUrl(topResult, 256)!}
+                      alt=""
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -top-8 left-0 h-44 w-full scale-125 object-cover opacity-[0.18] blur-2xl"
+                    />
+                  )}
+                  <div className="relative z-10 flex items-center gap-4">
                     <div
-                      className={`h-24 w-24 shrink-0 overflow-hidden bg-[#1e1e1e] shadow-xl ${
-                        topResult.media_type === "artist" ? "rounded-full" : "rounded-xl"
+                      className={`h-24 w-24 shrink-0 overflow-hidden border border-white/12 bg-white/[0.08] shadow-xl ${
+                        topResult.media_type === "artist" ? "rounded-full" : "rounded-2xl"
                       }`}
                     >
                       {resolveImageUrl(topResult, 256) && (
@@ -172,19 +180,19 @@ export const SearchPage: React.FC = () => {
                       <div className="line-clamp-2 text-xl font-bold text-white">
                         {topResult.name}
                       </div>
-                      <div className="mt-1 truncate text-sm text-neutral-300">
+                      <div className="mt-1 truncate text-sm text-white/65">
                         {mediaSubtitle(topResult)}
                       </div>
                     </div>
                   </div>
-                  <div className="mt-5 flex items-center gap-2.5">
+                  <div className="relative z-10 mt-5 flex items-center gap-2.5">
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         void playMedia(topResult, "replace", false, results?.tracks);
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-white px-5 py-2 text-sm font-medium text-black hover:bg-neutral-200"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-white px-5 py-2 text-sm font-semibold text-black shadow-md transition hover:bg-neutral-200 active:scale-95"
                     >
                       <Play className="h-4 w-4 fill-current" /> Play
                     </button>
@@ -194,7 +202,7 @@ export const SearchPage: React.FC = () => {
                         e.stopPropagation();
                         void playMedia(topResult, "replace", true);
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-white/20 px-4 py-2 text-sm font-medium text-white hover:bg-white/10"
+                      className="liquid-glass-chip inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-white transition"
                     >
                       <Radio className="h-4 w-4" /> Radio
                     </button>

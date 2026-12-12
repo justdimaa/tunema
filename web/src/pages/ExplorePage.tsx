@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { ChevronRight, Compass, Folder, Home, Loader2, Radio } from "lucide-react";
+import { ChevronRight, Folder, Home, Loader2, Radio } from "lucide-react";
 import { maClient } from "../api/maClient";
 import type { MediaItem } from "../api/types";
 import { useStore } from "../store/useStore";
+import { providerBadgeLabel } from "../utils/format";
 import { MediaCard } from "../components/MediaCard";
 import { TrackRow } from "../components/TrackRow";
 
@@ -81,60 +82,72 @@ export const ExplorePage: React.FC = () => {
   return (
     <div className="px-page-safe pt-top-bar pb-mobile-dock min-h-full">
       <div className="w-full max-w-[1920px] space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Compass className="h-7 w-7 text-white" />
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
           <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">Explore</h1>
+          <p className="mt-1.5 text-sm text-white/55">
+            Browse connected music sources, folders, and live radio stations.
+          </p>
         </div>
 
-        {/* Breadcrumbs */}
-        <nav className="flex flex-wrap items-center gap-1 text-sm text-neutral-400">
-          {crumbs.map((c, idx) => (
-            <React.Fragment key={`${c.path}-${idx}`}>
-              {idx > 0 && <ChevronRight className="h-4 w-4 text-neutral-600" />}
-              <button
-                type="button"
-                onClick={() => setCrumbs(crumbs.slice(0, idx + 1))}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition ${
-                  idx === crumbs.length - 1
-                    ? "bg-white/12 font-medium text-white"
-                    : "hover:bg-white/[0.06] hover:text-white"
-                }`}
-              >
-                {idx === 0 && <Home className="h-3.5 w-3.5" />}
-                {c.label}
-              </button>
-            </React.Fragment>
-          ))}
-        </nav>
+        {/* Breadcrumbs (only shown once inside a source folder) */}
+        {crumbs.length > 1 && (
+          <nav className="flex flex-wrap items-center gap-1.5 text-sm text-white/60">
+            {crumbs.map((c, idx) => (
+              <React.Fragment key={`${c.path}-${idx}`}>
+                {idx > 0 && <ChevronRight className="h-4 w-4 text-white/35" />}
+                <button
+                  type="button"
+                  onClick={() => setCrumbs(crumbs.slice(0, idx + 1))}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-medium transition ${
+                    idx === crumbs.length - 1
+                      ? "bg-white text-black shadow-md"
+                      : "liquid-glass-chip text-white/80 hover:text-white"
+                  }`}
+                >
+                  {idx === 0 && <Home className="h-3.5 w-3.5" />}
+                  {c.label}
+                </button>
+              </React.Fragment>
+            ))}
+          </nav>
+        )}
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center py-16 text-neutral-400">
+        <div className="flex items-center justify-center py-16 text-white/55">
           <Loader2 className="h-6 w-6 animate-spin" />
         </div>
       ) : (
         <div className="space-y-8">
           {folders.length > 0 && (
             <section>
-              <h2 className="mb-3 text-xl font-bold text-white">Sources</h2>
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-                {folders.map((f, idx) => (
-                  <button
-                    key={`${f.path || f.uri}-${idx}`}
-                    type="button"
-                    onClick={() => openFolder(f)}
-                    className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.04] px-4 py-3.5 text-left transition hover:border-white/20 hover:bg-white/[0.09]"
-                  >
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white">
-                      <Folder className="h-5 w-5" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-[15px] font-medium text-white">{f.name}</div>
-                    </div>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-neutral-500" />
-                  </button>
-                ))}
+              <h2 className="mb-3.5 text-xl font-bold tracking-tight text-white">Sources</h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                {folders.map((f, idx) => {
+                  const providerLabel = providerBadgeLabel(f.provider);
+                  return (
+                    <button
+                      key={`${f.path || f.uri}-${idx}`}
+                      type="button"
+                      onClick={() => openFolder(f)}
+                      className="liquid-glass-card-interactive group flex items-center gap-3.5 rounded-[20px] px-4 py-3.5 text-left"
+                    >
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] border border-white/12 bg-white/[0.08] text-white/85 transition group-hover:bg-white/[0.14] group-hover:text-white">
+                        <Folder className="h-5 w-5" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[15px] font-semibold text-white">{f.name}</div>
+                        {providerLabel && providerLabel.toLowerCase() !== f.name.toLowerCase() && (
+                          <div className="mt-0.5 truncate text-[13px] text-white/50">
+                            {providerLabel}
+                          </div>
+                        )}
+                      </div>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-white/40 transition group-hover:translate-x-0.5 group-hover:text-white" />
+                    </button>
+                  );
+                })}
               </div>
             </section>
           )}

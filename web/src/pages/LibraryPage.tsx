@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { AlertCircle, Heart, Library, Loader2, Search, Settings2, X } from "lucide-react";
+import { AlertCircle, Heart, Loader2, Search, Settings2, X } from "lucide-react";
 import { maClient } from "../api/maClient";
 import type { MediaItem } from "../api/types";
 import { useStore } from "../store/useStore";
@@ -83,31 +83,43 @@ export const LibraryPage: React.FC = () => {
   return (
     <div className="px-page-safe pt-top-bar h-full lg:pb-6">
       <div className="flex h-full w-full max-w-[1920px] flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Library className="h-7 w-7 text-white" />
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
           <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">Library</h1>
+          <p className="mt-1.5 text-sm text-white/55">
+            Your saved playlists, songs, albums, and artists across all providers.
+          </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-white/55" />
             <input
               type="text"
               value={filterText}
               onChange={(e) => setFilterText(e.target.value)}
               placeholder={`Filter ${subTab}`}
-              className="w-48 rounded-full border border-white/10 bg-white/[0.06] py-2 pl-9 pr-3.5 text-sm text-white placeholder-neutral-400 outline-none focus:border-white/30 sm:w-60"
+              className="liquid-glass-input w-48 rounded-full py-2 pl-9 pr-8 text-sm text-white placeholder-white/45 outline-none transition sm:w-64"
             />
+            {filterText && (
+              <button
+                type="button"
+                onClick={() => setFilterText("")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/55 hover:text-white"
+                aria-label="Clear filter"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
 
           <button
             type="button"
             onClick={() => setFavoritesOnly((f) => !f)}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium transition ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition ${
               favoritesOnly
-                ? "bg-[#ff0033] text-white"
-                : "border border-white/10 bg-white/[0.06] text-neutral-300 hover:bg-white/12"
+                ? "bg-[#ff1744] text-white shadow-[0_6px_20px_rgba(255,23,68,0.35)]"
+                : "liquid-glass-chip text-white/80 hover:text-white"
             }`}
           >
             <Heart className={`h-4 w-4 ${favoritesOnly ? "fill-current" : ""}`} />
@@ -116,8 +128,8 @@ export const LibraryPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Sub-tabs */}
-      <div className="mt-4 flex items-center gap-2 border-b border-white/[0.08] pb-3">
+      {/* Unified Liquid Glass sub-tab pills */}
+      <div className="no-scrollbar mt-5 flex items-center gap-2 overflow-x-auto py-0.5">
         {(
           [
             { id: "playlists", label: "Playlists" },
@@ -130,10 +142,10 @@ export const LibraryPage: React.FC = () => {
             key={t.id}
             type="button"
             onClick={() => setSubTab(t.id)}
-            className={`rounded-lg px-3.5 py-1.5 text-sm font-medium transition ${
+            className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition ${
               subTab === t.id
-                ? "bg-white text-black"
-                : "bg-white/[0.06] text-neutral-300 hover:bg-white/12 hover:text-white"
+                ? "bg-white text-black shadow-md"
+                : "liquid-glass-chip text-white/80 hover:text-white"
             }`}
           >
             {t.label}
@@ -147,7 +159,7 @@ export const LibraryPage: React.FC = () => {
         !hasJellyfinTracks &&
         !loading &&
         !dismissedJfHint && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/20 bg-amber-500/[0.07] px-4 py-3 text-sm text-amber-200">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-amber-400/25 bg-amber-500/[0.1] px-4 py-3 text-sm text-amber-100 backdrop-blur-md">
             <div className="flex flex-1 items-start gap-2.5">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
               <span>
