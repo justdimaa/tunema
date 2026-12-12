@@ -219,7 +219,7 @@ class LocalSendspinManager {
       clientName: buildClientName(),
       productName: "Web Player",
       manufacturer: "TuneMA",
-      softwareVersion: maClient.bootstrap?.version || "0.1.10",
+      softwareVersion: maClient.bootstrap?.version || "0.1.11",
       codecs: ["opus", "flac"] as Array<"opus" | "flac" | "pcm">,
       requiredLeadTimeMs: 250,
       minBufferMs: 500,
