@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   Heart,
   Loader2,
+  MoreVertical,
   Music,
   Play,
   Plus,
@@ -13,22 +14,47 @@ import { maClient, resolveImageUrl } from "../api/maClient";
 import type { MediaItem } from "../api/types";
 import { useStore } from "../store/useStore";
 import { artistNames, mediaSubtitle } from "../utils/format";
+import {
+  isActivePlaybackPlaying,
+  isPlaylistCurrentlyLoading,
+  isPlaylistCurrentlyPlaying,
+  isTrackCurrentlyLoading,
+  matchesActiveTrack,
+} from "../utils/playback";
+import {
+  canEditPlaylistTracks,
+  isItemFavorite,
+  matchesDetailPlaylist,
+} from "../utils/playlists";
 import { MediaCard } from "../components/MediaCard";
+import { PlaylistActionMenu } from "../components/PlaylistActionMenu";
+import type { PortalAnchor } from "../components/PortalMenu";
+import { ProviderIcon, getMediaProviderDomain } from "../components/ProviderIcon";
+import { EqBars } from "../components/SpeakerPicker";
 import { TrackRow } from "../components/TrackRow";
 
 export const DetailPage: React.FC = () => {
   const detail = useStore((s) => s.detailTarget);
   const goBack = useStore((s) => s.goBack);
   const playMedia = useStore((s) => s.playMedia);
+  const togglePlayPause = useStore((s) => s.togglePlayPause);
   const toggleFavorite = useStore((s) => s.toggleFavorite);
   const players = useStore((s) => s.players);
+  const queues = useStore((s) => s.queues);
   const activePlayerId = useStore((s) => s.activePlayerId);
+  const pendingPlay = useStore((s) => s.pendingPlay);
+  const playingContext = useStore((s) => s.playingContext);
   const toast = useStore((s) => s.toast);
+  const providers = useStore((s) => s.providers);
+  const storePlaylists = useStore((s) => s.playlists);
+  const favoriteOverrides = useStore((s) => s.favoriteOverrides);
+  const removeTrackFromPlaylist = useStore((s) => s.removeTrackFromPlaylist);
 
   const [item, setItem] = useState<MediaItem | null>(detail?.fallbackItem ?? null);
   const [tracks, setTracks] = useState<MediaItem[]>([]);
   const [albums, setAlbums] = useState<MediaItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [menuAnchor, setMenuAnchor] = useState<PortalAnchor | null>(null);
 
   useEffect(() => {
     if (!detail) return;
@@ -94,18 +120,50 @@ export const DetailPage: React.FC = () => {
     };
   }, [detail]);
 
+  // Keep playlist metadata (e.g. after rename) synced with the store playlist list
+  const matchingStorePlaylist = useMemo(() => {
+    if (!detail || detail.mediaType !== "playlist") return null;
+    return storePlaylists.find((pl) => matchesDetailPlaylist(pl, detail)) ?? null;
+  }, [detail, storePlaylists]);
+
+  const displayItem = useMemo(() => {
+    if (!item) return matchingStorePlaylist;
+    if (matchingStorePlaylist && matchingStorePlaylist.name !== item.name) {
+      return { ...item, name: matchingStorePlaylist.name };
+    }
+    return item;
+  }, [item, matchingStorePlaylist]);
+
   if (!detail) return null;
 
   const activePlayer = activePlayerId ? players[activePlayerId] : null;
-  const activeUri = activePlayer?.current_media?.uri ?? null;
-  const activeIsPlaying = activePlayer?.playback_state === "playing";
-  const art = resolveImageUrl(item, 512);
+  const activeQueue = activePlayerId ? queues[activePlayerId] : null;
+  const activeIsPlaying = isActivePlaybackPlaying(activePlayer, activeQueue);
+  const art = resolveImageUrl(displayItem, 512);
   const isArtist = detail.mediaType === "artist";
+  const isPlaylist = detail.mediaType === "playlist";
+  const isFav = isItemFavorite(displayItem, favoriteOverrides);
+  const editablePlaylist =
+    isPlaylist && displayItem ? canEditPlaylistTracks(displayItem, providers) : false;
+  const playlistContext = isPlaylist && displayItem ? { playlist: displayItem } : undefined;
+  const isCurrentPlaylistLoading =
+    isPlaylist && isPlaylistCurrentlyLoading(displayItem, pendingPlay, activePlayerId);
+  const isCurrentPlaylistPlaying =
+    isPlaylist &&
+    !isCurrentPlaylistLoading &&
+    isPlaylistCurrentlyPlaying(
+      displayItem,
+      playingContext,
+      activePlayerId,
+      activePlayer,
+      activeQueue
+    );
+  const detailProviderDomain = isPlaylist ? getMediaProviderDomain(displayItem) : null;
 
   const addToLibrary = async () => {
-    if (!item?.uri) return;
+    if (!displayItem?.uri) return;
     try {
-      await maClient.send("music/library/add_item", { item: item.uri });
+      await maClient.send("music/library/add_item", { item: displayItem.uri });
       toast("Saved to library", "success");
     } catch (err) {
       toast(err instanceof Error ? err.message : "Could not add to library", "error");
@@ -131,7 +189,7 @@ export const DetailPage: React.FC = () => {
           }`}
         >
           {art ? (
-            <img src={art} alt={item?.name || ""} className="h-full w-full object-cover" />
+            <img src={art} alt={displayItem?.name || ""} className="h-full w-full object-cover" />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-neutral-600">
               <Music className="h-16 w-16" />
@@ -141,17 +199,22 @@ export const DetailPage: React.FC = () => {
 
         <div className="min-w-0 flex-1 text-center sm:text-left">
           <h1 className="text-3xl font-bold tracking-tight text-white sm:text-5xl">
-            {item?.name || "Loading…"}
+            {displayItem?.name || "Loading…"}
           </h1>
-          {item && (
-            <p className="mt-2.5 text-base text-neutral-300">
-              {isArtist ? artistNames(item) || "Artist" : mediaSubtitle(item)}
-              {tracks.length > 0 && ` • ${tracks.length} songs`}
+          {displayItem && (
+            <p className="mt-2.5 inline-flex items-center justify-center gap-2 text-base text-neutral-300 sm:justify-start">
+              {detailProviderDomain && (
+                <ProviderIcon domain={detailProviderDomain} className="h-4 w-4" />
+              )}
+              <span>
+                {isArtist ? artistNames(displayItem) || "Artist" : mediaSubtitle(displayItem)}
+                {tracks.length > 0 && ` • ${tracks.length} songs`}
+              </span>
             </p>
           )}
-          {item?.metadata?.description && (
+          {displayItem?.metadata?.description && (
             <p className="mt-2 line-clamp-2 max-w-2xl text-sm leading-relaxed text-neutral-400">
-              {item.metadata.description}
+              {displayItem.metadata.description}
             </p>
           )}
 
@@ -159,12 +222,29 @@ export const DetailPage: React.FC = () => {
             <button
               type="button"
               onClick={() => {
-                if (item) void playMedia(item, "replace");
-                else if (tracks.length > 0) void playMedia(tracks, "replace");
+                if (isCurrentPlaylistPlaying) {
+                  void togglePlayPause();
+                } else if (displayItem) {
+                  void playMedia(displayItem, "replace", false, undefined, playlistContext);
+                } else if (tracks.length > 0) {
+                  void playMedia(tracks, "replace", false, undefined, playlistContext);
+                }
               }}
               className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-2.5 text-sm font-semibold text-black transition hover:bg-neutral-200 active:scale-95"
             >
-              <Play className="h-4 w-4 fill-current" /> Play
+              {isCurrentPlaylistLoading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+                </>
+              ) : isCurrentPlaylistPlaying ? (
+                <>
+                  <EqBars className="h-3.5" /> Playing
+                </>
+              ) : (
+                <>
+                  <Play className="h-4 w-4 fill-current" /> Play
+                </>
+              )}
             </button>
 
             {tracks.length > 1 && (
@@ -172,7 +252,7 @@ export const DetailPage: React.FC = () => {
                 type="button"
                 onClick={() => {
                   const shuffled = [...tracks].sort(() => Math.random() - 0.5);
-                  void playMedia(shuffled, "replace");
+                  void playMedia(shuffled, "replace", false, undefined, playlistContext);
                 }}
                 className="liquid-glass-chip inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white transition"
               >
@@ -180,30 +260,47 @@ export const DetailPage: React.FC = () => {
               </button>
             )}
 
-            {item && (
+            {displayItem && (
               <button
                 type="button"
-                onClick={() => void playMedia(item, "replace", true)}
+                onClick={() => void playMedia(displayItem, "replace", true, undefined, playlistContext)}
                 className="liquid-glass-chip inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white transition"
               >
                 <Radio className="h-4 w-4" /> Radio
               </button>
             )}
 
-            {item && (
+            {displayItem && (
               <button
                 type="button"
-                onClick={() => void toggleFavorite(item)}
+                onClick={() => void toggleFavorite(displayItem)}
                 className={`liquid-glass-orb flex h-10 w-10 items-center justify-center rounded-full transition ${
-                  item.favorite ? "text-[#ff1744]" : "text-white/80 hover:text-white"
+                  isFav ? "text-[#ff1744]" : "text-white/80 hover:text-white"
                 }`}
-                aria-label="Favorite"
+                aria-label={isFav ? "Remove from favorites" : "Add to favorites"}
               >
-                <Heart className={`h-4 w-4 ${item.favorite ? "fill-current" : ""}`} />
+                <Heart className={`h-4 w-4 ${isFav ? "fill-current" : ""}`} />
               </button>
             )}
 
-            {item && item.provider !== "library" && (
+            {isPlaylist && displayItem && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  setMenuAnchor((prev) =>
+                    prev ? null : { kind: "rect", rect, preferredSide: "bottom-left" }
+                  );
+                }}
+                className="liquid-glass-orb flex h-10 w-10 items-center justify-center rounded-full text-white/80 transition hover:text-white"
+                aria-label="Playlist options"
+                title="Playlist options"
+              >
+                <MoreVertical className="h-4 w-4" />
+              </button>
+            )}
+
+            {displayItem && displayItem.provider !== "library" && (
               <button
                 type="button"
                 onClick={() => void addToLibrary()}
@@ -228,16 +325,43 @@ export const DetailPage: React.FC = () => {
                 <h2 className="mb-3 text-xl font-bold text-white">Songs</h2>
               )}
               <div className="space-y-0.5">
-                {tracks.map((t, idx) => (
-                  <TrackRow
-                    key={`${t.uri}-${idx}`}
-                    item={t}
-                    index={idx}
-                    showArt={detail.mediaType !== "album"}
-                    isPlaying={activeIsPlaying && activeUri === t.uri}
-                    onPlay={() => void playMedia(tracks.slice(idx), "replace")}
-                  />
-                ))}
+                {tracks.map((t, idx) => {
+                  const trackLoading = isTrackCurrentlyLoading(t, pendingPlay, activePlayerId);
+                  const trackPlaying =
+                    !trackLoading &&
+                    activeIsPlaying &&
+                    matchesActiveTrack(t, activePlayer, activeQueue);
+                  return (
+                    <TrackRow
+                      key={`${t.uri}-${idx}`}
+                      item={t}
+                      index={idx}
+                      showArt={detail.mediaType !== "album"}
+                      isLoading={trackLoading}
+                      isPlaying={trackPlaying}
+                      onPlay={() =>
+                        void playMedia(
+                          tracks.slice(idx),
+                          "replace",
+                          false,
+                          undefined,
+                          playlistContext
+                        )
+                      }
+                      onRemoveFromPlaylist={
+                        editablePlaylist && displayItem
+                          ? async () => {
+                              const pos = typeof t.position === "number" ? t.position : idx + 1;
+                              const ok = await removeTrackFromPlaylist(displayItem, pos);
+                              if (ok) {
+                                setTracks((prev) => prev.filter((_, i) => i !== idx));
+                              }
+                            }
+                          : undefined
+                      }
+                    />
+                  );
+                })}
               </div>
             </section>
           )}
@@ -255,6 +379,14 @@ export const DetailPage: React.FC = () => {
         </div>
       )}
       </div>
+
+      {isPlaylist && (
+        <PlaylistActionMenu
+          playlist={matchingStorePlaylist ?? displayItem}
+          anchor={menuAnchor}
+          onClose={() => setMenuAnchor(null)}
+        />
+      )}
     </div>
   );
 };

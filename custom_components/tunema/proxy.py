@@ -20,6 +20,7 @@ from aiohttp import WSMsgType, web
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.storage import Store
 
 from .const import (
     BOOTSTRAP_CODE_TTL_SECONDS,
@@ -74,6 +75,124 @@ class TuneMARuntime:
     panel_path: str
     www_dir: Path
     sessions: TuneMASessionManager
+    preferences: TuneMAPreferencesStore | None = None
+
+
+PREFERENCES_STORAGE_KEY = "tunema.preferences"
+PREFERENCES_STORAGE_VERSION = 1
+PREFERENCES_MAX_BYTES = 32 * 1024
+PREFERENCES_CSRF_HEADER = "X-TuneMA-Request"
+
+_VALID_SIDEBAR_SORTS = frozenset({"recent", "added", "name"})
+_VALID_PIN_MEDIA_TYPES = frozenset({"playlist", "album", "artist", "radio"})
+
+
+def sanitize_sidebar_preferences(raw: Any) -> dict[str, Any]:
+    """Validate and normalize a partial sidebar preferences object."""
+    if not isinstance(raw, dict):
+        return {}
+    out: dict[str, Any] = {}
+
+    if "pinned" in raw and isinstance(raw["pinned"], list):
+        pinned: list[dict[str, str]] = []
+        seen: set[str] = set()
+        for entry in raw["pinned"][:100]:
+            if isinstance(entry, dict):
+                key = str(entry.get("key", "")).strip()[:256]
+                uri = str(entry.get("uri", "")).strip()[:256]
+                media_type = str(entry.get("mediaType", "playlist")).strip()
+                if media_type not in _VALID_PIN_MEDIA_TYPES:
+                    media_type = "playlist"
+            elif isinstance(entry, str):
+                key = entry.strip()[:256]
+                uri = ""
+                media_type = "playlist"
+            else:
+                continue
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            pinned.append({"key": key, "mediaType": media_type, "uri": uri})
+        out["pinned"] = pinned
+
+    if "hidden" in raw and isinstance(raw["hidden"], list):
+        hidden: list[str] = []
+        seen_hidden: set[str] = set()
+        for item in raw["hidden"][:500]:
+            if not isinstance(item, str):
+                continue
+            clean = item.strip()[:256]
+            if not clean or clean in seen_hidden:
+                continue
+            seen_hidden.add(clean)
+            hidden.append(clean)
+        out["hidden"] = hidden
+
+    if "sort" in raw and isinstance(raw["sort"], str) and raw["sort"] in _VALID_SIDEBAR_SORTS:
+        out["sort"] = raw["sort"]
+
+    if "showBuiltInMixes" in raw and isinstance(raw["showBuiltInMixes"], bool):
+        out["showBuiltInMixes"] = raw["showBuiltInMixes"]
+
+    if "favoritesOnly" in raw and isinstance(raw["favoritesOnly"], bool):
+        out["favoritesOnly"] = raw["favoritesOnly"]
+
+    return out
+
+
+def merge_user_preferences(
+    existing: dict[str, Any] | None, patch: dict[str, Any]
+) -> dict[str, Any]:
+    """Merge a sanitized preference patch into a user's stored preferences."""
+    base: dict[str, Any] = dict(existing) if isinstance(existing, dict) else {}
+    existing_sidebar = (
+        dict(base["sidebar"]) if isinstance(base.get("sidebar"), dict) else {}
+    )
+    if "sidebar" in patch:
+        sidebar_patch = sanitize_sidebar_preferences(patch["sidebar"])
+        existing_sidebar.update(sidebar_patch)
+    base["sidebar"] = existing_sidebar
+    return base
+
+
+class TuneMAPreferencesStore:
+    """Per-Home-Assistant-user preferences persisted via HA Store."""
+
+    def __init__(self, hass: HomeAssistant, store: Any | None = None) -> None:
+        self._store = (
+            store
+            if store is not None
+            else Store(hass, PREFERENCES_STORAGE_VERSION, PREFERENCES_STORAGE_KEY)
+        )
+        self._lock = asyncio.Lock()
+        self._data: dict[str, dict[str, Any]] | None = None
+
+    async def _ensure_loaded(self) -> dict[str, dict[str, Any]]:
+        if self._data is None:
+            loaded = await self._store.async_load()
+            if isinstance(loaded, dict) and isinstance(loaded.get("users"), dict):
+                self._data = {
+                    str(uid): dict(prefs)
+                    for uid, prefs in loaded["users"].items()
+                    if isinstance(prefs, dict)
+                }
+            else:
+                self._data = {}
+        return self._data
+
+    async def async_get(self, user_id: str) -> dict[str, Any]:
+        async with self._lock:
+            users = await self._ensure_loaded()
+            user_prefs = users.get(user_id)
+            return merge_user_preferences(user_prefs, {})
+
+    async def async_patch(self, user_id: str, patch: dict[str, Any]) -> dict[str, Any]:
+        async with self._lock:
+            users = await self._ensure_loaded()
+            merged = merge_user_preferences(users.get(user_id), patch)
+            users[user_id] = merged
+            await self._store.async_save({"users": users})
+            return merged
 
 
 class TuneMASessionManager:
@@ -263,6 +382,59 @@ class TuneMABootstrapConfigView(HomeAssistantView):
                 "serverTokenSentinel": SERVER_TOKEN_SENTINEL if runtime.ma_token else None,
             }
         )
+
+
+class TuneMAPreferencesView(HomeAssistantView):
+    """Per-HA-user UI preferences (pinned/hidden playlists, sort order, filters)."""
+
+    url = "/api/tunema/preferences"
+    name = "api:tunema:preferences"
+    requires_auth = False
+
+    def __init__(self, get_runtime: Any) -> None:
+        self._get_runtime = get_runtime
+
+    async def get(self, request: web.Request) -> web.Response:
+        runtime: TuneMARuntime | None = self._get_runtime()
+        if runtime is None:
+            return web.json_response({"error": "not_configured"}, status=503)
+        user_id = _authorize_request(request, runtime)
+        if not user_id:
+            return web.json_response({"error": "unauthorized"}, status=401)
+        if runtime.preferences is None:
+            return web.json_response({"sidebar": {}}, headers={"Cache-Control": "no-store"})
+        prefs = await runtime.preferences.async_get(user_id)
+        return web.json_response(prefs, headers={"Cache-Control": "no-store"})
+
+    async def patch(self, request: web.Request) -> web.Response:
+        runtime: TuneMARuntime | None = self._get_runtime()
+        if runtime is None:
+            return web.json_response({"error": "not_configured"}, status=503)
+        user_id = _authorize_request(request, runtime)
+        if not user_id:
+            return web.json_response({"error": "unauthorized"}, status=401)
+        if request.headers.get(PREFERENCES_CSRF_HEADER) != "1":
+            return web.json_response({"error": "csrf_header_required"}, status=403)
+        content_type = (request.content_type or "").lower()
+        if content_type != "application/json":
+            return web.json_response({"error": "json_required"}, status=415)
+
+        raw_body = await request.content.read(PREFERENCES_MAX_BYTES + 1)
+        if len(raw_body) > PREFERENCES_MAX_BYTES:
+            return web.json_response({"error": "payload_too_large"}, status=413)
+        try:
+            body = json.loads(raw_body.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            return web.json_response({"error": "invalid_json"}, status=400)
+        if not isinstance(body, dict):
+            return web.json_response({"error": "invalid_payload"}, status=400)
+
+        if runtime.preferences is None:
+            return web.json_response(
+                merge_user_preferences({}, body), headers={"Cache-Control": "no-store"}
+            )
+        merged = await runtime.preferences.async_patch(user_id, body)
+        return web.json_response(merged, headers={"Cache-Control": "no-store"})
 
 
 class TuneMAStaticAppView(HomeAssistantView):

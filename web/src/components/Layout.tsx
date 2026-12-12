@@ -1,24 +1,77 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Compass,
   Home,
   Library,
+  Loader2,
   LogOut,
   Menu,
+  MoreVertical,
+  Music,
   PanelLeftClose,
   PanelLeftOpen,
+  Pause,
+  Pin,
+  Play,
+  Plus,
+  RotateCcw,
   Search,
   Settings2,
+  SlidersHorizontal,
   X,
 } from "lucide-react";
-import { maClient } from "../api/maClient";
+import { maClient, resolveImageUrl } from "../api/maClient";
 import type { MediaItem } from "../api/types";
 import { useStore, type NavTab } from "../store/useStore";
 import { paletteGradient } from "../utils/format";
+import {
+  isPlaylistCurrentlyLoading,
+  isPlaylistCurrentlyPlaying,
+} from "../utils/playback";
+import {
+  DEFAULT_SIDEBAR_PREFERENCES,
+  canonicalMediaKey,
+  getPlaylistCreateProviders,
+  matchesDetailPlaylist,
+  playlistSubtitle,
+  projectSidebarPlaylists,
+} from "../utils/playlists";
 import { BrandLogo } from "./BrandLogo";
 import { NowPlayingSheet } from "./NowPlayingSheet";
 import { PlayerBar } from "./PlayerBar";
-import { SpeakerPicker } from "./SpeakerPicker";
+import { PlaylistActionMenu, PlaylistViewPopover } from "./PlaylistActionMenu";
+import { PlaylistModals } from "./PlaylistModals";
+import type { PortalAnchor } from "./PortalMenu";
+import { ProviderIcon, getMediaProviderDomain } from "./ProviderIcon";
+import { EqBars, SpeakerPicker } from "./SpeakerPicker";
+
+const SidebarThumb: React.FC<{ src: string | null; iconClass?: string }> = ({
+  src,
+  iconClass = "h-3.5 w-3.5",
+}) => {
+  const [broken, setBroken] = useState(false);
+  useEffect(() => {
+    setBroken(false);
+  }, [src]);
+
+  if (!src || broken) {
+    return (
+      <div className="flex h-full w-full items-center justify-center text-white/45">
+        <Music className={iconClass} />
+      </div>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      onError={() => setBroken(true)}
+      className="h-full w-full object-cover"
+    />
+  );
+};
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -34,16 +87,53 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const toasts = useStore((s) => s.toasts);
   const dismissToast = useStore((s) => s.dismissToast);
   const players = useStore((s) => s.players);
+  const queues = useStore((s) => s.queues);
   const activePlayerId = useStore((s) => s.activePlayerId);
-  const activePalette = activePlayerId ? players[activePlayerId]?.current_media?.palette : null;
+  const activePlayer = activePlayerId ? players[activePlayerId] : null;
+  const activeQueue = activePlayerId ? queues[activePlayerId] : null;
+  const activePalette = activePlayer?.current_media?.palette ?? null;
+  const playlists = useStore((s) => s.playlists);
+  const playlistsLoaded = useStore((s) => s.playlistsLoaded);
+  const sidebarPrefs = useStore((s) => s.sidebarPrefs);
+  const favoriteOverrides = useStore((s) => s.favoriteOverrides);
+  const providers = useStore((s) => s.providers);
+  const pendingPlay = useStore((s) => s.pendingPlay);
+  const playingContext = useStore((s) => s.playingContext);
+  const playMedia = useStore((s) => s.playMedia);
+  const togglePlayPause = useStore((s) => s.togglePlayPause);
+  const setPlaylistModal = useStore((s) => s.setPlaylistModal);
+  const updateSidebarPrefs = useStore((s) => s.updateSidebarPrefs);
+  const unhideAllPlaylists = useStore((s) => s.unhideAllPlaylists);
 
   const [railCollapsed, setRailCollapsed] = useState(false);
-  const [playlists, setPlaylists] = useState<MediaItem[]>([]);
   const [mobileNavHidden, setMobileNavHidden] = useState(false);
   const [topScrolled, setTopScrolled] = useState(false);
   const [mainScrollbarWidth, setMainScrollbarWidth] = useState(0);
+  const [viewAnchor, setViewAnchor] = useState<PortalAnchor | null>(null);
+  const [rowMenu, setRowMenu] = useState<{ playlist: MediaItem; anchor: PortalAnchor } | null>(
+    null
+  );
   const searchInputRef = useRef<HTMLInputElement>(null);
   const mainRef = useRef<HTMLElement>(null);
+  const asideRef = useRef<HTMLElement>(null);
+
+  const sidebarAnchorRect = (btnEl: HTMLElement): DOMRect => {
+    const r = btnEl.getBoundingClientRect();
+    const asideRight = asideRef.current?.getBoundingClientRect().right ?? r.right;
+    const right = Math.max(r.right, asideRight);
+    return new DOMRect(r.left, r.top, right - r.left, r.height);
+  };
+
+  const projection = useMemo(
+    () => projectSidebarPlaylists(playlists, sidebarPrefs, favoriteOverrides),
+    [playlists, sidebarPrefs, favoriteOverrides]
+  );
+  const canCreatePlaylist = useMemo(
+    () => getPlaylistCreateProviders(providers).length > 0,
+    [providers]
+  );
+  const hasActiveSidebarFilters =
+    sidebarPrefs.favoritesOnly || !sidebarPrefs.showBuiltInMixes || projection.hiddenCount > 0;
 
   // Measure <main>'s scrollbar width so the floating desktop header aligns 0px-exact with page content
   useEffect(() => {
@@ -127,14 +217,6 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
     return () => container.removeEventListener("scroll", onScroll, { capture: true });
   }, []);
 
-  // Load sidebar playlists once ready
-  useEffect(() => {
-    maClient
-      .send<MediaItem[]>("music/playlists/library_items", { limit: 20, offset: 0 })
-      .then((res) => setPlaylists(Array.isArray(res) ? res : []))
-      .catch(() => {});
-  }, []);
-
   // Keyboard shortcut: `/` focuses search
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -184,6 +266,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
       <div className="relative z-10 flex min-h-0 flex-1 overflow-hidden">
         {/* Desktop floating liquid-glass collapsible left sidebar */}
         <aside
+          ref={asideRef}
           className={`liquid-glass-sidebar desktop-floating-sidebar hidden shrink-0 flex-col overflow-hidden rounded-[24px] transition-[width] duration-200 lg:flex ${
             railCollapsed ? "w-[68px]" : "w-[clamp(244px,15.5vw,304px)]"
           }`}
@@ -259,20 +342,265 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
             })}
           </nav>
 
-          {/* Sidebar playlists matching YouTube Music styling */}
-          {!railCollapsed && playlists.length > 0 && (
+          {/* Curated Sidebar Playlists (Expanded) */}
+          {!railCollapsed && (
             <div className="mt-3 flex min-h-0 flex-1 flex-col">
-              <div className="mx-3 mb-2.5 h-px shrink-0 bg-gradient-to-r from-transparent via-white/[0.12] to-transparent" />
-              <div className="sidebar-scroll sidebar-scroll-fade flex-1 space-y-0.5 overflow-y-auto px-2.5 pb-6">
-                {playlists.map((pl) => {
+              <div className="mx-3 mb-2 h-px shrink-0 bg-gradient-to-r from-transparent via-white/[0.12] to-transparent" />
+
+              {/* Calm Playlists section header with Create (+) and Sort/Filter popover */}
+              <div className="flex shrink-0 items-center justify-between gap-2 px-3.5 pb-1.5">
+                <span className="truncate text-sm font-semibold text-white/85">Playlists</span>
+                <div className="flex items-center gap-0.5">
+                  {canCreatePlaylist && (
+                    <button
+                      type="button"
+                      onClick={() => setPlaylistModal({ kind: "create" })}
+                      className="flex h-7 w-7 items-center justify-center rounded-full text-white/60 transition hover:bg-white/[0.1] hover:text-white"
+                      title="New playlist"
+                      aria-label="New playlist"
+                    >
+                      <Plus className="h-4 w-4" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      const rect = sidebarAnchorRect(e.currentTarget);
+                      setViewAnchor((prev) =>
+                        prev ? null : { kind: "rect", rect, preferredSide: "right" }
+                      );
+                    }}
+                    className={`relative flex h-7 w-7 items-center justify-center rounded-full transition ${
+                      viewAnchor || hasActiveSidebarFilters
+                        ? "bg-white/[0.12] text-white"
+                        : "text-white/60 hover:bg-white/[0.1] hover:text-white"
+                    }`}
+                    title="Sort & filter playlists"
+                    aria-label="Sort & filter playlists"
+                    aria-expanded={Boolean(viewAnchor)}
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                    {hasActiveSidebarFilters && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-[#ff1744]"
+                      />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div className="sidebar-scroll sidebar-scroll-fade flex-1 space-y-0.5 overflow-y-auto px-2 pb-6">
+                {projection.visible.map((pl) => {
+                  const key = canonicalMediaKey(pl);
                   const selected =
-                    activeTab === "detail" &&
-                    detailTarget?.mediaType === "playlist" &&
-                    detailTarget.itemId === pl.item_id;
+                    activeTab === "detail" && matchesDetailPlaylist(pl, detailTarget);
+                  const pinned = projection.pinnedKeys.has(key);
+                  const art = resolveImageUrl(pl, 80);
+                  const provDomain = getMediaProviderDomain(pl);
+                  const isPlLoading = isPlaylistCurrentlyLoading(pl, pendingPlay, activePlayerId);
+                  const isPlPlaying =
+                    !isPlLoading &&
+                    isPlaylistCurrentlyPlaying(
+                      pl,
+                      playingContext,
+                      activePlayerId,
+                      activePlayer,
+                      activeQueue
+                    );
+                  const plActive = isPlPlaying || isPlLoading;
+                  const menuActive =
+                    rowMenu?.playlist.uri === pl.uri && rowMenu?.playlist.item_id === pl.item_id;
+                  const openPlaylist = () =>
+                    navigate("detail", {
+                      mediaType: "playlist",
+                      itemId: pl.item_id,
+                      provider: pl.provider,
+                      fallbackItem: pl,
+                    });
+
+                  return (
+                    <div
+                      key={pl.uri}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        setRowMenu({
+                          playlist: pl,
+                          anchor: { kind: "point", x: e.clientX, y: e.clientY },
+                        });
+                      }}
+                      className={`group relative flex items-center gap-2.5 rounded-[14px] px-2 py-1.5 transition ${
+                        selected
+                          ? "liquid-glass-nav-active text-white"
+                          : menuActive || plActive
+                            ? "bg-white/[0.08] text-white"
+                            : "text-white/85 hover:bg-white/[0.07] hover:text-white"
+                      }`}
+                    >
+                      {/* Compact 32x32 artwork with live playing/loading indicator & 1-click hover Play/Pause */}
+                      <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-lg bg-white/[0.08]">
+                        <SidebarThumb src={art} />
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (isPlPlaying) {
+                              void togglePlayPause();
+                            } else {
+                              void playMedia(pl, "replace", false, undefined, { playlist: pl });
+                            }
+                          }}
+                          aria-label={isPlPlaying ? `Pause ${pl.name}` : `Play ${pl.name}`}
+                          title={isPlPlaying ? `Pause ${pl.name}` : `Play ${pl.name}`}
+                          className={`absolute inset-0 flex items-center justify-center bg-black/55 text-white transition ${
+                            plActive
+                              ? "opacity-100"
+                              : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                          }`}
+                        >
+                          {isPlLoading ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-white" />
+                          ) : isPlPlaying ? (
+                            <>
+                              <EqBars className="h-3 group-hover:hidden" />
+                              <Pause className="hidden h-3.5 w-3.5 fill-current group-hover:block" />
+                            </>
+                          ) : (
+                            <Play className="h-3.5 w-3.5 translate-x-[0.5px] fill-current" />
+                          )}
+                        </button>
+                      </div>
+
+                      {/* Title + clean subtitle with service provider icon */}
+                      <button
+                        type="button"
+                        onClick={openPlaylist}
+                        className="min-w-0 flex-1 text-left"
+                      >
+                        <div
+                          className={`truncate text-sm font-medium leading-snug ${
+                            plActive ? "text-[#ff4e6a]" : ""
+                          }`}
+                        >
+                          {pl.name}
+                        </div>
+                        <div className="mt-0.5 flex items-center gap-1.5 truncate text-[13px] font-normal text-white/45">
+                          {pinned && (
+                            <Pin
+                              className="h-3 w-3 shrink-0 text-[#ff4e6a]"
+                              aria-label="Pinned"
+                            />
+                          )}
+                          <ProviderIcon domain={provDomain} className="h-3.5 w-3.5" />
+                          <span className="truncate">{playlistSubtitle(pl)}</span>
+                        </div>
+                      </button>
+
+                      {/* Right-edge overlaid overflow trigger (never steals resting title width; touch-safe via hover:none) */}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const rect = sidebarAnchorRect(e.currentTarget);
+                          setRowMenu((prev) =>
+                            prev && prev.playlist.uri === pl.uri
+                              ? null
+                              : {
+                                  playlist: pl,
+                                  anchor: { kind: "rect", rect, preferredSide: "right" },
+                                }
+                          );
+                        }}
+                        aria-label={`Options for ${pl.name}`}
+                        title="Playlist options"
+                        className={`absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-[#16161f]/85 text-white/75 shadow-sm backdrop-blur-md transition hover:bg-white/[0.18] hover:text-white [@media(hover:none)]:opacity-100 ${
+                          menuActive
+                            ? "opacity-100 text-white"
+                            : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
+                        }`}
+                      >
+                        <MoreVertical className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
+
+                {/* Non-lockout empty state so users can always reset filters or restore hidden lists */}
+                {playlistsLoaded && projection.visible.length === 0 && (
+                  <div className="mx-1 mt-2 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-3 py-4 text-center">
+                    <p className="text-[13px] text-white/55">
+                      {playlists.length === 0
+                        ? "No playlists in your library yet."
+                        : "No playlists match the current view."}
+                    </p>
+                    <div className="mt-2.5 flex flex-wrap justify-center gap-1.5">
+                      {playlists.length === 0 && canCreatePlaylist ? (
+                        <button
+                          type="button"
+                          onClick={() => setPlaylistModal({ kind: "create" })}
+                          className="liquid-glass-chip inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium text-white/90"
+                        >
+                          <Plus className="h-3.5 w-3.5" /> New playlist
+                        </button>
+                      ) : (
+                        <>
+                          {(sidebarPrefs.favoritesOnly || !sidebarPrefs.showBuiltInMixes) && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateSidebarPrefs({
+                                  favoritesOnly: DEFAULT_SIDEBAR_PREFERENCES.favoritesOnly,
+                                  showBuiltInMixes: DEFAULT_SIDEBAR_PREFERENCES.showBuiltInMixes,
+                                })
+                              }
+                              className="liquid-glass-chip inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium text-white/90"
+                            >
+                              <RotateCcw className="h-3 w-3" /> Reset filters
+                            </button>
+                          )}
+                          {projection.hiddenCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => unhideAllPlaylists()}
+                              className="liquid-glass-chip inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium text-white/90"
+                            >
+                              Show hidden ({projection.hiddenCount})
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Collapsed 68px rail: show ONLY pinned playlists as clean artwork tiles */}
+          {railCollapsed && projection.pinned.length > 0 && (
+            <div className="mt-3 flex min-h-0 flex-1 flex-col items-center">
+              <div className="mb-2.5 h-px w-8 shrink-0 bg-white/[0.14]" />
+              <div className="no-scrollbar flex flex-1 flex-col items-center gap-2 overflow-y-auto pb-4">
+                {projection.pinned.map((pl) => {
+                  const selected =
+                    activeTab === "detail" && matchesDetailPlaylist(pl, detailTarget);
+                  const art = resolveImageUrl(pl, 80);
+                  const isPlLoading = isPlaylistCurrentlyLoading(pl, pendingPlay, activePlayerId);
+                  const isPlPlaying =
+                    !isPlLoading &&
+                    isPlaylistCurrentlyPlaying(
+                      pl,
+                      playingContext,
+                      activePlayerId,
+                      activePlayer,
+                      activeQueue
+                    );
                   return (
                     <button
                       key={pl.uri}
                       type="button"
+                      title={pl.name}
+                      aria-label={pl.name}
                       onClick={() =>
                         navigate("detail", {
                           mediaType: "playlist",
@@ -281,17 +609,30 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                           fallbackItem: pl,
                         })
                       }
-                      className={`w-full rounded-[14px] px-3 py-2 text-left transition ${
-                        selected
-                          ? "liquid-glass-nav-active text-white"
-                          : "text-white/80 hover:bg-white/[0.07] hover:text-white"
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        setRowMenu({
+                          playlist: pl,
+                          anchor: { kind: "point", x: e.clientX, y: e.clientY },
+                        });
+                      }}
+                      className={`relative h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-white/[0.08] transition hover:scale-105 ${
+                        isPlPlaying || isPlLoading
+                          ? "ring-2 ring-[#ff4e6a]"
+                          : selected
+                            ? "ring-2 ring-white/85"
+                            : "ring-1 ring-white/12"
                       }`}
                     >
-                      <div className="truncate text-sm font-medium leading-snug">{pl.name}</div>
-                      {pl.owner && (
-                        <div className="mt-0.5 truncate text-[13px] font-normal text-white/45">
-                          {pl.owner}
-                        </div>
+                      <SidebarThumb src={art} iconClass="h-4 w-4" />
+                      {(isPlLoading || isPlPlaying) && (
+                        <span className="absolute inset-0 flex items-center justify-center bg-black/55">
+                          {isPlLoading ? (
+                            <Loader2 className="h-4 w-4 animate-spin text-white" />
+                          ) : (
+                            <EqBars className="h-3.5" />
+                          )}
+                        </span>
                       )}
                     </button>
                   );
@@ -487,9 +828,16 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         </div>
       </div>
 
-      {/* Fullscreen Now Playing + Speaker Switcher */}
+      {/* Fullscreen Now Playing, Speaker Switcher & Portaled Playlist Overlays */}
       <NowPlayingSheet />
       <SpeakerPicker />
+      <PlaylistViewPopover anchor={viewAnchor} onClose={() => setViewAnchor(null)} />
+      <PlaylistActionMenu
+        playlist={rowMenu?.playlist ?? null}
+        anchor={rowMenu?.anchor ?? null}
+        onClose={() => setRowMenu(null)}
+      />
+      <PlaylistModals />
 
       {/* Toasts */}
       {toasts.length > 0 && (

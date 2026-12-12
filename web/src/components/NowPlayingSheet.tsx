@@ -4,6 +4,8 @@ import {
   Heart,
   Laptop,
   ListMusic,
+  ListPlus,
+  Loader2,
   Mic2,
   Music,
   Pause,
@@ -29,6 +31,8 @@ import {
   parseLrc,
   playerCapabilities,
 } from "../utils/format";
+import { isTrackCurrentlyLoading, matchesActiveTrack } from "../utils/playback";
+import { isItemFavorite } from "../utils/playlists";
 import { EqBars } from "./SpeakerPicker";
 import { TrackRow } from "./TrackRow";
 import { VolumeSlider } from "./VolumeSlider";
@@ -58,6 +62,9 @@ export const NowPlayingSheet: React.FC = () => {
   const lyricsCache = useStore((s) => s.lyricsCache);
   const loadLyrics = useStore((s) => s.loadLyrics);
   const sendspin = useStore((s) => s.sendspin);
+  const pendingPlay = useStore((s) => s.pendingPlay);
+  const favoriteOverrides = useStore((s) => s.favoriteOverrides);
+  const setPlaylistModal = useStore((s) => s.setPlaylistModal);
 
   const [nowSec, setNowSec] = useState(() => Date.now() / 1000);
   const [related, setRelated] = useState<MediaItem[]>([]);
@@ -202,16 +209,33 @@ export const NowPlayingSheet: React.FC = () => {
               <p className="mt-0.5 truncate text-sm text-neutral-300">{artist}</p>
             </div>
             {currentTrack && (
-              <button
-                type="button"
-                onClick={() => void toggleFavorite(currentTrack)}
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-white/10 ${
-                  currentTrack.favorite ? "text-[#ff0033]" : "text-neutral-300"
-                }`}
-                aria-label="Favorite"
-              >
-                <Heart className={`h-5 w-5 ${currentTrack.favorite ? "fill-current" : ""}`} />
-              </button>
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setPlaylistModal({ kind: "addTrack", track: currentTrack })}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-neutral-300 transition hover:bg-white/10 hover:text-white"
+                  aria-label="Add to playlist"
+                  title="Add to playlist"
+                >
+                  <ListPlus className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void toggleFavorite(currentTrack)}
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition hover:bg-white/10 ${
+                    isItemFavorite(currentTrack, favoriteOverrides)
+                      ? "text-[#ff0033]"
+                      : "text-neutral-300"
+                  }`}
+                  aria-label="Favorite"
+                >
+                  <Heart
+                    className={`h-5 w-5 ${
+                      isItemFavorite(currentTrack, favoriteOverrides) ? "fill-current" : ""
+                    }`}
+                  />
+                </button>
+              </div>
             )}
           </div>
 
@@ -392,6 +416,11 @@ export const NowPlayingSheet: React.FC = () => {
                 ) : (
                   <div className="space-y-0.5">
                     {items.map((qi, idx) => {
+                      const qiLoading = isTrackCurrentlyLoading(
+                        qi.media_item,
+                        pendingPlay,
+                        activePlayerId
+                      );
                       const active =
                         queue?.current_item?.queue_item_id === qi.queue_item_id ||
                         queue?.current_index === idx;
@@ -405,7 +434,7 @@ export const NowPlayingSheet: React.FC = () => {
                             activePlayerId && void playQueueIndex(activePlayerId, qi.queue_item_id)
                           }
                           className={`group flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 transition hover:bg-white/[0.08] ${
-                            active ? "bg-white/[0.1]" : ""
+                            active || qiLoading ? "bg-white/[0.1]" : ""
                           }`}
                         >
                           <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-[#202020]">
@@ -416,16 +445,20 @@ export const NowPlayingSheet: React.FC = () => {
                                 <Music className="h-4 w-4" />
                               </div>
                             )}
-                            {active && (
+                            {(qiLoading || (active && isPlaying)) && (
                               <div className="absolute inset-0 flex items-center justify-center bg-black/50">
-                                <EqBars />
+                                {qiLoading ? (
+                                  <Loader2 className="h-4 w-4 animate-spin text-white" />
+                                ) : (
+                                  <EqBars />
+                                )}
                               </div>
                             )}
                           </div>
                           <div className="min-w-0 flex-1">
                             <div
                               className={`truncate text-[15px] font-medium ${
-                                active ? "text-[#ff4e6a]" : "text-white"
+                                active || qiLoading ? "text-[#ff4e6a]" : "text-white"
                               }`}
                             >
                               {qi.media_item?.name || qi.name}
@@ -513,14 +546,25 @@ export const NowPlayingSheet: React.FC = () => {
                   </div>
                 ) : related.length > 0 ? (
                   <div className="space-y-0.5">
-                    {related.map((item) => (
-                      <TrackRow
-                        key={item.uri}
-                        item={item}
-                        compact
-                        onPlay={() => void playMedia(item, "replace", false, related)}
-                      />
-                    ))}
+                    {related.map((item) => {
+                      const trackLoading = isTrackCurrentlyLoading(
+                        item,
+                        pendingPlay,
+                        activePlayerId
+                      );
+                      const trackPlaying =
+                        !trackLoading && isPlaying && matchesActiveTrack(item, player, queue);
+                      return (
+                        <TrackRow
+                          key={item.uri}
+                          item={item}
+                          compact
+                          isLoading={trackLoading}
+                          isPlaying={trackPlaying}
+                          onPlay={() => void playMedia(item, "replace", false, related)}
+                        />
+                      );
+                    })}
                   </div>
                 ) : (
                   <div className="space-y-3 py-12 text-center">

@@ -32,6 +32,8 @@ from .proxy import (
     TuneMABootstrapAuthView,
     TuneMABootstrapConfigView,
     TuneMAHttpProxyView,
+    TuneMAPreferencesStore,
+    TuneMAPreferencesView,
     TuneMARuntime,
     TuneMASessionManager,
     TuneMAStaticAppView,
@@ -43,6 +45,7 @@ _LOGGER = logging.getLogger(__name__)
 _DATA_KEY_REGISTERED = "_views_registered"
 _DATA_KEY_RUNTIME = "runtime"
 _DATA_KEY_SESSIONS = "sessions"
+_DATA_KEY_PREFERENCES = "preferences"
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -52,6 +55,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         return True
 
     domain_data[_DATA_KEY_SESSIONS] = TuneMASessionManager()
+    domain_data[_DATA_KEY_PREFERENCES] = TuneMAPreferencesStore(hass)
 
     panel_dir = Path(__file__).parent / "panel"
     await hass.http.async_register_static_paths(
@@ -63,6 +67,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     hass.http.register_view(TuneMABootstrapAuthView(get_runtime))
     hass.http.register_view(TuneMABootstrapConfigView(get_runtime))
+    hass.http.register_view(TuneMAPreferencesView(get_runtime))
     hass.http.register_view(TuneMAStaticAppView(get_runtime))
     hass.http.register_view(TuneMAWebSocketProxyView(hass, get_runtime))
     hass.http.register_view(TuneMAHttpProxyView(hass, get_runtime))
@@ -118,6 +123,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         panel_path=DEFAULT_PANEL_PATH,
         www_dir=Path(__file__).parent / "www",
         sessions=domain_data[_DATA_KEY_SESSIONS],
+        preferences=domain_data.get(_DATA_KEY_PREFERENCES),
     )
 
     register_kwargs: dict[str, Any] = {

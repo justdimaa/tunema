@@ -3,6 +3,13 @@ import { ChevronLeft, ChevronRight, Plus, RefreshCw, Sparkles } from "lucide-rea
 import type { MediaItem, RecommendationFolder } from "../api/types";
 import { useStore } from "../store/useStore";
 import { providerBadgeLabel } from "../utils/format";
+import {
+  isActivePlaybackPlaying,
+  isPlaylistCurrentlyLoading,
+  isPlaylistCurrentlyPlaying,
+  isTrackCurrentlyLoading,
+  matchesActiveTrack,
+} from "../utils/playback";
 import { MediaCard } from "../components/MediaCard";
 import { TrackRow } from "../components/TrackRow";
 
@@ -11,6 +18,14 @@ const Shelf: React.FC<{
   items: MediaItem[];
 }> = ({ title, items }) => {
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const players = useStore((s) => s.players);
+  const queues = useStore((s) => s.queues);
+  const activePlayerId = useStore((s) => s.activePlayerId);
+  const pendingPlay = useStore((s) => s.pendingPlay);
+  const playingContext = useStore((s) => s.playingContext);
+  const activePlayer = activePlayerId ? players[activePlayerId] : null;
+  const activeQueue = activePlayerId ? queues[activePlayerId] : null;
+  const activeIsPlaying = isActivePlaybackPlaying(activePlayer, activeQueue);
 
   const scrollBy = (dir: number) => {
     const el = scrollerRef.current;
@@ -51,9 +66,36 @@ const Shelf: React.FC<{
         ref={scrollerRef}
         className="no-scrollbar -mx-4 flex gap-4 overflow-x-auto px-4 pb-1 sm:-mx-0 sm:px-0"
       >
-        {items.map((item, idx) => (
-          <MediaCard key={`${item.uri}-${idx}`} item={item} />
-        ))}
+        {items.map((item, idx) => {
+          const isPl = item.media_type === "playlist";
+          const isTr = item.media_type === "track";
+          const cardLoading = isPl
+            ? isPlaylistCurrentlyLoading(item, pendingPlay, activePlayerId)
+            : isTr
+              ? isTrackCurrentlyLoading(item, pendingPlay, activePlayerId)
+              : false;
+          const cardPlaying = !cardLoading
+            ? isPl
+              ? isPlaylistCurrentlyPlaying(
+                  item,
+                  playingContext,
+                  activePlayerId,
+                  activePlayer,
+                  activeQueue
+                )
+              : isTr
+                ? activeIsPlaying && matchesActiveTrack(item, activePlayer, activeQueue)
+                : false
+            : false;
+          return (
+            <MediaCard
+              key={`${item.uri}-${idx}`}
+              item={item}
+              isLoading={cardLoading}
+              isPlaying={cardPlaying}
+            />
+          );
+        })}
       </div>
     </section>
   );
@@ -65,7 +107,9 @@ export const HomePage: React.FC = () => {
   const refreshRecommendations = useStore((s) => s.refreshRecommendations);
   const providers = useStore((s) => s.providers);
   const players = useStore((s) => s.players);
+  const queues = useStore((s) => s.queues);
   const activePlayerId = useStore((s) => s.activePlayerId);
+  const pendingPlay = useStore((s) => s.pendingPlay);
   const navigate = useStore((s) => s.navigate);
 
   const [selectedChip, setSelectedChip] = useState<string>("all");
@@ -132,8 +176,8 @@ export const HomePage: React.FC = () => {
   }, [filteredFolders]);
 
   const activePlayer = activePlayerId ? players[activePlayerId] : null;
-  const activeUri = activePlayer?.current_media?.uri;
-  const activeIsPlaying = activePlayer?.playback_state === "playing";
+  const activeQueue = activePlayerId ? queues[activePlayerId] : null;
+  const activeIsPlaying = isActivePlaybackPlaying(activePlayer, activeQueue);
   const playMedia = useStore((s) => s.playMedia);
 
   return (
@@ -225,15 +269,27 @@ export const HomePage: React.FC = () => {
                   key={colIdx}
                   className="w-[84vw] max-w-[440px] shrink-0 space-y-1 sm:w-[360px] 2xl:w-[396px] 2xl:min-w-[380px] 2xl:flex-1"
                 >
-                  {quickPicks.slice(colIdx * 4, colIdx * 4 + 4).map((track) => (
-                    <TrackRow
-                      key={track.uri}
-                      item={track}
-                      compact
-                      isPlaying={activeIsPlaying && activeUri === track.uri}
-                      onPlay={() => void playMedia(track, "replace", false, quickPicks)}
-                    />
-                  ))}
+                  {quickPicks.slice(colIdx * 4, colIdx * 4 + 4).map((track) => {
+                    const trackLoading = isTrackCurrentlyLoading(
+                      track,
+                      pendingPlay,
+                      activePlayerId
+                    );
+                    const trackPlaying =
+                      !trackLoading &&
+                      activeIsPlaying &&
+                      matchesActiveTrack(track, activePlayer, activeQueue);
+                    return (
+                      <TrackRow
+                        key={track.uri}
+                        item={track}
+                        compact
+                        isLoading={trackLoading}
+                        isPlaying={trackPlaying}
+                        onPlay={() => void playMedia(track, "replace", false, quickPicks)}
+                      />
+                    );
+                  })}
                 </div>
               ))}
             </div>

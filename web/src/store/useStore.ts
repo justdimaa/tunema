@@ -1,8 +1,26 @@
 import { create } from "zustand";
 import { maClient, type ConnectionState } from "../api/maClient";
+import {
+  fetchServerSidebarPreferences,
+  loadCachedSidebarPreferences,
+  patchServerSidebarPreferences,
+  saveCachedSidebarPreferences,
+} from "../api/preferences";
 import { localSendspin, type LocalSendspinStatus } from "../api/sendspin";
 import { VolumeController } from "../api/volumeController";
 import { dedupeSimilarTracks } from "../utils/format";
+import {
+  shouldClearPendingPlay,
+  type PendingPlayState,
+  type PlayingContext,
+} from "../utils/playback";
+import {
+  canonicalMediaKey,
+  isItemFavorite,
+  matchesDetailPlaylist,
+  playlistOrderByParam,
+  sanitizeSidebarPrefsClient,
+} from "../utils/playlists";
 import type {
   MediaItem,
   Player,
@@ -15,6 +33,8 @@ import type {
   RecommendationFolder,
   RepeatMode,
   ServerInfo,
+  SidebarPreferences,
+  SidebarSortMode,
 } from "../api/types";
 
 export type NavTab = "home" | "explore" | "library" | "search" | "providers" | "detail";
@@ -26,6 +46,14 @@ export interface DetailTarget {
   fallbackItem?: MediaItem;
 }
 
+export type PlaylistModalState =
+  | { kind: "create"; pendingTrack?: MediaItem }
+  | { kind: "rename"; playlist: MediaItem }
+  | { kind: "delete"; playlist: MediaItem }
+  | { kind: "addTrack"; track: MediaItem }
+  | { kind: "manageBuiltIn" }
+  | null;
+
 export interface ToastItem {
   id: number;
   message: string;
@@ -33,6 +61,34 @@ export interface ToastItem {
 }
 
 const ACTIVE_PLAYER_KEY = "tunema:active_player_id_v1";
+const PLAYING_CONTEXT_KEY = "tunema:playing_context_v1";
+
+function loadPlayingContext(): PlayingContext | null {
+  try {
+    const raw = sessionStorage.getItem(PLAYING_CONTEXT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PlayingContext>;
+    if (parsed && typeof parsed.playerId === "string" && typeof parsed.playlistKey === "string") {
+      return {
+        playerId: parsed.playerId,
+        playlistKey: parsed.playlistKey,
+        playlistUri: typeof parsed.playlistUri === "string" ? parsed.playlistUri : "",
+      };
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return null;
+}
+
+function savePlayingContext(ctx: PlayingContext | null): void {
+  try {
+    if (ctx) sessionStorage.setItem(PLAYING_CONTEXT_KEY, JSON.stringify(ctx));
+    else sessionStorage.removeItem(PLAYING_CONTEXT_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export const volumeController = new VolumeController({
   setRemoteVolume: async (playerId, volume) => {
@@ -98,6 +154,7 @@ interface TuneMAState {
   nowPlayingOpen: boolean;
   nowPlayingTab: "upnext" | "lyrics" | "related";
   speakerPickerOpen: boolean;
+  playlistModal: PlaylistModalState;
 
   // Live MA state
   players: Record<string, Player>;
@@ -107,8 +164,17 @@ interface TuneMAState {
   providers: ProviderInstance[];
   providerConfigs: ProviderConfig[];
   manifests: Record<string, ProviderManifest>;
+  providerIcons: Record<string, string>;
   recommendations: RecommendationFolder[];
   recommendationsLoading: boolean;
+  playlists: MediaItem[];
+  playlistsLoading: boolean;
+  playlistsLoaded: boolean;
+  playlistsRevision: number;
+  sidebarPrefs: SidebarPreferences;
+  favoriteOverrides: Record<string, boolean>;
+  pendingPlay: PendingPlayState | null;
+  playingContext: PlayingContext | null;
   sendspin: LocalSendspinStatus;
 
   // Lyrics cache keyed by track URI
@@ -126,6 +192,7 @@ interface TuneMAState {
   setNowPlayingOpen: (open: boolean, tab?: "upnext" | "lyrics" | "related") => void;
   setNowPlayingTab: (tab: "upnext" | "lyrics" | "related") => void;
   setSpeakerPickerOpen: (open: boolean) => void;
+  setPlaylistModal: (modal: PlaylistModalState) => void;
   selectPlayer: (playerId: string) => void;
   toast: (message: string, tone?: "info" | "success" | "error") => void;
   dismissToast: (id: number) => void;
@@ -135,14 +202,35 @@ interface TuneMAState {
   refreshRecommendations: (force?: boolean) => Promise<void>;
   refreshQueueItems: (queueId: string) => Promise<void>;
   refreshProviders: () => Promise<void>;
+  refreshPlaylists: (sortOverride?: SidebarSortMode) => Promise<void>;
+  loadProviderIcons: (domains: string[]) => Promise<void>;
+  hydratePreferences: () => Promise<void>;
   loadLyrics: (track: MediaItem | null | undefined) => Promise<void>;
+
+  // Sidebar & playlist curation / authoring
+  updateSidebarPrefs: (patch: Partial<SidebarPreferences>) => void;
+  togglePinPlaylist: (pl: MediaItem) => void;
+  movePinnedPlaylist: (key: string, direction: -1 | 1) => void;
+  hidePlaylist: (pl: MediaItem) => void;
+  unhidePlaylist: (key: string) => void;
+  unhideAllPlaylists: () => void;
+  createPlaylist: (
+    name: string,
+    providerInstanceOrDomain?: string,
+    pendingTrack?: MediaItem
+  ) => Promise<MediaItem | null>;
+  renamePlaylist: (pl: MediaItem, newName: string) => Promise<boolean>;
+  deletePlaylist: (pl: MediaItem) => Promise<boolean>;
+  addTrackToPlaylist: (pl: MediaItem, track: MediaItem) => Promise<boolean>;
+  removeTrackFromPlaylist: (pl: MediaItem, position: number) => Promise<boolean>;
 
   // Playback commands
   playMedia: (
     media: MediaItem | string | Array<MediaItem | string>,
     option?: QueueOption,
     radioMode?: boolean,
-    fallbackNext?: MediaItem[]
+    fallbackNext?: MediaItem[],
+    context?: { playlist?: MediaItem | null }
   ) => Promise<void>;
   togglePlayPause: (playerId?: string) => Promise<void>;
   nextTrack: (playerId?: string) => Promise<void>;
@@ -164,6 +252,13 @@ let initialized = false;
 let toastSeq = 1;
 let playGeneration = 0;
 let localReadyWait: Promise<boolean> | null = null;
+let playlistRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+let prefsPatchTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingPrefsPatch: Partial<SidebarPreferences> = {};
+let prefsTouchedLocally = false;
+let prefsHydrated = false;
+let pendingPlaySafetyTimer: ReturnType<typeof setTimeout> | null = null;
+const providerIconAttempted = new Set<string>();
 
 /**
  * Pass full Track objects (with provider_mappings) directly so Music Assistant
@@ -195,6 +290,7 @@ export const useStore = create<TuneMAState>((set, get) => ({
   nowPlayingOpen: false,
   nowPlayingTab: "upnext",
   speakerPickerOpen: false,
+  playlistModal: null,
 
   players: {},
   queues: {},
@@ -203,8 +299,17 @@ export const useStore = create<TuneMAState>((set, get) => ({
   providers: [],
   providerConfigs: [],
   manifests: {},
+  providerIcons: {},
   recommendations: [],
   recommendationsLoading: false,
+  playlists: [],
+  playlistsLoading: false,
+  playlistsLoaded: false,
+  playlistsRevision: 0,
+  sidebarPrefs: loadCachedSidebarPreferences(),
+  favoriteOverrides: {},
+  pendingPlay: null,
+  playingContext: loadPlayingContext(),
   sendspin: localSendspin.getStatus(),
 
   lyricsCache: {},
@@ -223,10 +328,20 @@ export const useStore = create<TuneMAState>((set, get) => ({
         serverInfo: maClient.serverInfo,
       });
       if (state === "ready") {
+        void get().hydratePreferences();
         void get().refreshCoreState();
         void get().refreshRecommendations();
+        void get().refreshPlaylists();
       }
     });
+
+    const schedulePlaylistRefresh = () => {
+      if (playlistRefreshTimer) clearTimeout(playlistRefreshTimer);
+      playlistRefreshTimer = setTimeout(() => {
+        playlistRefreshTimer = null;
+        void get().refreshPlaylists();
+      }, 450);
+    };
 
     maClient.onEvent((ev) => {
       const { event, object_id, data } = ev;
@@ -246,7 +361,26 @@ export const useStore = create<TuneMAState>((set, get) => ({
             const activePlayerId = keepCurrent
               ? st.activePlayerId
               : pickInitialPlayer(Object.values(players), st.sendspin.clientId);
-            return { players, activePlayerId };
+            const queue = st.queues[p.player_id];
+            const clearPending =
+              st.pendingPlay?.playerId === p.player_id &&
+              shouldClearPendingPlay(st.pendingPlay, p, queue);
+            if (clearPending && pendingPlaySafetyTimer) {
+              clearTimeout(pendingPlaySafetyTimer);
+              pendingPlaySafetyTimer = null;
+            }
+            const shouldDropContext =
+              st.playingContext?.playerId === p.player_id &&
+              p.playback_state === "idle" &&
+              !p.current_media &&
+              st.pendingPlay?.playerId !== p.player_id;
+            if (shouldDropContext) savePlayingContext(null);
+            return {
+              players,
+              activePlayerId,
+              ...(clearPending ? { pendingPlay: null } : {}),
+              ...(shouldDropContext ? { playingContext: null } : {}),
+            };
           });
         }
       } else if (event === "player_removed" && object_id) {
@@ -266,7 +400,28 @@ export const useStore = create<TuneMAState>((set, get) => ({
       } else if (event === "queue_updated" || event === "queue_added") {
         const q = data as PlayerQueue | undefined;
         if (q?.queue_id) {
-          set((st) => ({ queues: { ...st.queues, [q.queue_id]: q } }));
+          set((st) => {
+            const queues = { ...st.queues, [q.queue_id]: q };
+            const player = st.players[q.queue_id];
+            const clearPending =
+              st.pendingPlay?.playerId === q.queue_id &&
+              shouldClearPendingPlay(st.pendingPlay, player, q);
+            if (clearPending && pendingPlaySafetyTimer) {
+              clearTimeout(pendingPlaySafetyTimer);
+              pendingPlaySafetyTimer = null;
+            }
+            const shouldDropContext =
+              st.playingContext?.playerId === q.queue_id &&
+              q.state === "idle" &&
+              q.items === 0 &&
+              st.pendingPlay?.playerId !== q.queue_id;
+            if (shouldDropContext) savePlayingContext(null);
+            return {
+              queues,
+              ...(clearPending ? { pendingPlay: null } : {}),
+              ...(shouldDropContext ? { playingContext: null } : {}),
+            };
+          });
         }
       } else if (event === "queue_time_updated" && object_id && typeof data === "number") {
         set((st) => {
@@ -289,6 +444,35 @@ export const useStore = create<TuneMAState>((set, get) => ({
         }
       } else if (event === "providers_updated") {
         void get().refreshProviders();
+        schedulePlaylistRefresh();
+      } else if (
+        event === "media_item_added" ||
+        event === "media_item_updated" ||
+        event === "media_item_deleted"
+      ) {
+        const item = data as MediaItem | undefined;
+        const isPlaylistEvent =
+          item?.media_type === "playlist" ||
+          (typeof object_id === "string" && object_id.includes("://playlist/"));
+        if (isPlaylistEvent) {
+          schedulePlaylistRefresh();
+        }
+        if (
+          event === "media_item_updated" &&
+          item &&
+          typeof item.favorite === "boolean" &&
+          item.uri
+        ) {
+          const favVal = item.favorite;
+          const canon = canonicalMediaKey(item);
+          set((st) => ({
+            favoriteOverrides: {
+              ...st.favoriteOverrides,
+              [item.uri]: favVal,
+              [canon]: favVal,
+            },
+          }));
+        }
       }
     });
 
@@ -331,6 +515,8 @@ export const useStore = create<TuneMAState>((set, get) => ({
   setNowPlayingTab: (nowPlayingTab) => set({ nowPlayingTab }),
 
   setSpeakerPickerOpen: (speakerPickerOpen) => set({ speakerPickerOpen }),
+
+  setPlaylistModal: (playlistModal) => set({ playlistModal }),
 
   selectPlayer: (playerId) => {
     try {
@@ -388,6 +574,10 @@ export const useStore = create<TuneMAState>((set, get) => ({
       const activePlayerId = pickInitialPlayer(playersList || [], localId);
 
       set({ players, queues, providers: providers || [], manifests, activePlayerId });
+      const musicDomains = (providers || [])
+        .filter((p) => p.type === "music")
+        .map((p) => p.domain);
+      void get().loadProviderIcons(musicDomains);
       if (activePlayerId) {
         if (localId && activePlayerId === localId && !get().sendspin.connected) {
           // Silently reconnect the already-selected browser player on page load
@@ -414,6 +604,298 @@ export const useStore = create<TuneMAState>((set, get) => ({
       });
     } catch {
       // Non-admin users may not have access to config/providers
+    }
+  },
+
+  refreshPlaylists: async (sortOverride) => {
+    const sortMode = sortOverride ?? get().sidebarPrefs.sort;
+    set({ playlistsLoading: true });
+    try {
+      const items = await maClient.send<MediaItem[]>("music/playlists/library_items", {
+        limit: 200,
+        offset: 0,
+        order_by: playlistOrderByParam(sortMode),
+      });
+      const list = Array.isArray(items) ? items : [];
+      set((st) => ({
+        playlists: list,
+        playlistsLoading: false,
+        playlistsLoaded: true,
+        playlistsRevision: st.playlistsRevision + 1,
+      }));
+      const domains = new Set<string>();
+      for (const pl of list) {
+        const dom = pl.provider_mappings?.[0]?.provider_domain || pl.provider;
+        if (dom && dom !== "library") domains.add(dom.split("--")[0]);
+      }
+      if (domains.size > 0) {
+        void get().loadProviderIcons(Array.from(domains));
+      }
+    } catch {
+      set({ playlistsLoading: false });
+    }
+  },
+
+  loadProviderIcons: async (domains) => {
+    const manifests = get().manifests;
+    const toFetch = domains.filter((d) => d && !providerIconAttempted.has(d));
+    if (toFetch.length === 0) return;
+    for (const d of toFetch) providerIconAttempted.add(d);
+
+    const results = await Promise.all(
+      toFetch.map(async (domain) => {
+        const variant = manifests[domain]?.icon_images?.includes("dark") ? "dark" : "default";
+        try {
+          const uri = await maClient.send<string>("providers/icon", {
+            provider: domain,
+            variant,
+          });
+          if (typeof uri === "string" && uri.startsWith("data:")) {
+            return [domain, uri] as const;
+          }
+        } catch {
+          // Older MA versions without providers/icon fall back cleanly to built-in vector icons
+        }
+        return null;
+      })
+    );
+    const fetched: Record<string, string> = {};
+    for (const entry of results) {
+      if (entry) fetched[entry[0]] = entry[1];
+    }
+    if (Object.keys(fetched).length > 0) {
+      set((st) => ({ providerIcons: { ...st.providerIcons, ...fetched } }));
+    }
+  },
+
+  hydratePreferences: async () => {
+    if (prefsHydrated) return;
+    prefsHydrated = true;
+    const serverSidebar = await fetchServerSidebarPreferences();
+    if (!serverSidebar || Object.keys(serverSidebar).length === 0) return;
+    if (prefsTouchedLocally) return;
+
+    const prevSort = get().sidebarPrefs.sort;
+    const merged = sanitizeSidebarPrefsClient({
+      ...get().sidebarPrefs,
+      ...serverSidebar,
+    });
+    saveCachedSidebarPreferences(merged);
+    set({ sidebarPrefs: merged });
+    if (merged.sort !== prevSort && get().connection === "ready") {
+      void get().refreshPlaylists(merged.sort);
+    }
+  },
+
+  updateSidebarPrefs: (patch) => {
+    prefsTouchedLocally = true;
+    const prevSort = get().sidebarPrefs.sort;
+    const next = sanitizeSidebarPrefsClient({
+      ...get().sidebarPrefs,
+      ...patch,
+    });
+    saveCachedSidebarPreferences(next);
+    set({ sidebarPrefs: next });
+
+    pendingPrefsPatch = { ...pendingPrefsPatch, ...patch };
+    if (prefsPatchTimer) clearTimeout(prefsPatchTimer);
+    prefsPatchTimer = setTimeout(() => {
+      const toSend = pendingPrefsPatch;
+      pendingPrefsPatch = {};
+      prefsPatchTimer = null;
+      void patchServerSidebarPreferences(toSend);
+    }, 250);
+
+    if (patch.sort && patch.sort !== prevSort) {
+      void get().refreshPlaylists(next.sort);
+    }
+  },
+
+  togglePinPlaylist: (pl) => {
+    const key = canonicalMediaKey(pl);
+    const { pinned, hidden } = get().sidebarPrefs;
+    const exists = pinned.some((p) => p.key === key);
+    if (exists) {
+      get().updateSidebarPrefs({
+        pinned: pinned.filter((p) => p.key !== key),
+      });
+      get().toast(`Unpinned ${pl.name}`, "info");
+    } else {
+      get().updateSidebarPrefs({
+        pinned: [...pinned, { key, mediaType: "playlist", uri: pl.uri }],
+        hidden: hidden.filter((h) => h !== key),
+      });
+      get().toast(`Pinned ${pl.name}`, "success");
+    }
+  },
+
+  movePinnedPlaylist: (key, direction) => {
+    const { pinned } = get().sidebarPrefs;
+    const idx = pinned.findIndex((p) => p.key === key);
+    if (idx < 0) return;
+    const target = idx + direction;
+    if (target < 0 || target >= pinned.length) return;
+    const next = [...pinned];
+    const [moved] = next.splice(idx, 1);
+    next.splice(target, 0, moved);
+    get().updateSidebarPrefs({ pinned: next });
+  },
+
+  hidePlaylist: (pl) => {
+    const key = canonicalMediaKey(pl);
+    const { pinned, hidden } = get().sidebarPrefs;
+    get().updateSidebarPrefs({
+      pinned: pinned.filter((p) => p.key !== key),
+      hidden: hidden.includes(key) ? hidden : [...hidden, key],
+    });
+    get().toast(`Hidden "${pl.name}" from sidebar`, "info");
+  },
+
+  unhidePlaylist: (key) => {
+    const { hidden } = get().sidebarPrefs;
+    get().updateSidebarPrefs({
+      hidden: hidden.filter((h) => h !== key),
+    });
+  },
+
+  unhideAllPlaylists: () => {
+    get().updateSidebarPrefs({ hidden: [] });
+    get().toast("Restored all hidden playlists", "success");
+  },
+
+  createPlaylist: async (name, providerInstanceOrDomain, pendingTrack) => {
+    const trimmed = name.trim();
+    if (!trimmed) return null;
+    try {
+      const args: Record<string, unknown> = { name: trimmed };
+      if (providerInstanceOrDomain) {
+        args.provider_instance_or_domain = providerInstanceOrDomain;
+      }
+      const created = await maClient.send<MediaItem>("music/playlists/create_playlist", args);
+      if (created && pendingTrack?.uri) {
+        try {
+          await maClient.send("music/playlists/add_playlist_tracks", {
+            db_playlist_id: created.item_id,
+            uris: [pendingTrack.uri],
+          });
+          get().toast(`Created "${trimmed}" and added song`, "success");
+        } catch {
+          get().toast(`Created "${trimmed}" (could not add track)`, "info");
+        }
+      } else {
+        get().toast(`Created playlist "${trimmed}"`, "success");
+      }
+      await get().refreshPlaylists();
+      return created ?? null;
+    } catch (err) {
+      get().toast(err instanceof Error ? err.message : "Could not create playlist", "error");
+      return null;
+    }
+  },
+
+  renamePlaylist: async (pl, newName) => {
+    const trimmed = newName.trim();
+    if (!trimmed || trimmed === pl.name) return false;
+    try {
+      const full =
+        (await maClient
+          .send<MediaItem>("music/playlists/get", {
+            item_id: pl.item_id,
+            provider_instance_id_or_domain: pl.provider,
+          })
+          .catch(() => pl)) || pl;
+      const updated = await maClient.send<MediaItem>("music/playlists/update", {
+        item_id: pl.item_id,
+        update: { ...full, name: trimmed },
+      });
+      set((st) => ({
+        playlists: st.playlists.map((item) =>
+          item.item_id === pl.item_id && item.provider === pl.provider
+            ? { ...item, name: updated?.name || trimmed }
+            : item
+        ),
+        detailTarget:
+          st.detailTarget && matchesDetailPlaylist(pl, st.detailTarget)
+            ? {
+                ...st.detailTarget,
+                fallbackItem: st.detailTarget.fallbackItem
+                  ? { ...st.detailTarget.fallbackItem, name: updated?.name || trimmed }
+                  : { ...pl, name: updated?.name || trimmed },
+              }
+            : st.detailTarget,
+      }));
+      get().toast(`Renamed to "${trimmed}"`, "success");
+      void get().refreshPlaylists();
+      return true;
+    } catch (err) {
+      get().toast(err instanceof Error ? err.message : "Could not rename playlist", "error");
+      return false;
+    }
+  },
+
+  deletePlaylist: async (pl) => {
+    try {
+      try {
+        await maClient.send("music/playlists/remove", { item_id: pl.item_id });
+      } catch {
+        await maClient.send("music/library/remove_item", {
+          media_type: "playlist",
+          library_item_id: pl.item_id,
+        });
+      }
+      const key = canonicalMediaKey(pl);
+      const { pinned, hidden } = get().sidebarPrefs;
+      if (pinned.some((p) => p.key === key) || hidden.includes(key)) {
+        get().updateSidebarPrefs({
+          pinned: pinned.filter((p) => p.key !== key),
+          hidden: hidden.filter((h) => h !== key),
+        });
+      }
+      const viewingDeleted =
+        get().activeTab === "detail" && matchesDetailPlaylist(pl, get().detailTarget);
+      set((st) => ({
+        playlists: st.playlists.filter(
+          (item) => !(item.item_id === pl.item_id && item.provider === pl.provider)
+        ),
+      }));
+      if (viewingDeleted) {
+        get().goBack();
+      }
+      get().toast(`Deleted "${pl.name}"`, "info");
+      void get().refreshPlaylists();
+      return true;
+    } catch (err) {
+      get().toast(err instanceof Error ? err.message : "Could not delete playlist", "error");
+      return false;
+    }
+  },
+
+  addTrackToPlaylist: async (pl, track) => {
+    if (!track.uri) return false;
+    try {
+      await maClient.send("music/playlists/add_playlist_tracks", {
+        db_playlist_id: pl.item_id,
+        uris: [track.uri],
+      });
+      get().toast(`Added to "${pl.name}"`, "success");
+      return true;
+    } catch (err) {
+      get().toast(err instanceof Error ? err.message : "Could not add song to playlist", "error");
+      return false;
+    }
+  },
+
+  removeTrackFromPlaylist: async (pl, position) => {
+    try {
+      await maClient.send("music/playlists/remove_playlist_tracks", {
+        db_playlist_id: pl.item_id,
+        positions_to_remove: [position],
+      });
+      get().toast("Removed from playlist", "info");
+      return true;
+    } catch (err) {
+      get().toast(err instanceof Error ? err.message : "Could not remove song", "error");
+      return false;
     }
   },
 
@@ -499,7 +981,7 @@ export const useStore = create<TuneMAState>((set, get) => ({
     }
   },
 
-  playMedia: async (media, option = "replace", radioMode = false, fallbackNext) => {
+  playMedia: async (media, option = "replace", radioMode = false, fallbackNext, context) => {
     let targetId = get().activePlayerId;
     const localId = get().sendspin.clientId;
     if (!targetId && localId) {
@@ -517,10 +999,61 @@ export const useStore = create<TuneMAState>((set, get) => ({
       return;
     }
 
+    const isDirectPlay = option === "play" || option === "replace";
+    const effectiveOption: QueueOption = isDirectPlay ? "replace" : option;
+    const gen = isDirectPlay ? ++playGeneration : playGeneration;
+
+    const firstItem = Array.isArray(media) ? media[0] : media;
+    const firstTrack: MediaItem | null =
+      firstItem && typeof firstItem !== "string" && firstItem.media_type === "track"
+        ? firstItem
+        : null;
+    const contextPlaylist: MediaItem | null =
+      context?.playlist ??
+      (!Array.isArray(media) && typeof media !== "string" && media.media_type === "playlist"
+        ? media
+        : null);
+
+    // Immediately show loading feedback BEFORE slow speaker wakeup / Sendspin / MA stream buffering
+    if (isDirectPlay) {
+      const prevPlayer = get().players[targetId];
+      const prevQueue = get().queues[targetId];
+      const previousUri =
+        prevQueue?.current_item?.media_item?.uri || prevPlayer?.current_media?.uri || null;
+      const nextContext: PlayingContext | null = contextPlaylist
+        ? {
+            playerId: targetId,
+            playlistKey: canonicalMediaKey(contextPlaylist),
+            playlistUri: contextPlaylist.uri,
+          }
+        : null;
+      savePlayingContext(nextContext);
+      set({
+        playingContext: nextContext,
+        pendingPlay: {
+          gen,
+          playerId: targetId,
+          trackUri: firstTrack?.uri ?? null,
+          trackKey: firstTrack ? canonicalMediaKey(firstTrack) : null,
+          playlistKey: contextPlaylist ? canonicalMediaKey(contextPlaylist) : null,
+          previousUri,
+          startedAt: Date.now(),
+        },
+      });
+      if (pendingPlaySafetyTimer) clearTimeout(pendingPlaySafetyTimer);
+      pendingPlaySafetyTimer = setTimeout(() => {
+        pendingPlaySafetyTimer = null;
+        set((st) => (st.pendingPlay?.gen === gen ? { pendingPlay: null } : st));
+      }, 15000);
+    }
+
     // Auto-connect & unlock browser audio synchronously inside the click gesture
     if (localId && targetId === localId) {
       const ready = await get().ensureLocalPlayerReady(true);
       if (!ready) {
+        if (isDirectPlay) {
+          set((st) => (st.pendingPlay?.gen === gen ? { pendingPlay: null } : st));
+        }
         get().toast(
           localSendspin.getStatus().error || "Could not start browser audio playback",
           "error"
@@ -528,9 +1061,6 @@ export const useStore = create<TuneMAState>((set, get) => ({
         return;
       }
     }
-
-    const isDirectPlay = option === "play" || option === "replace";
-    const effectiveOption: QueueOption = isDirectPlay ? "replace" : option;
 
     // Detect a standalone single track so we can automatically build an Up Next radio queue
     // (matching YouTube Music behavior so playback continues seamlessly after the song ends).
@@ -546,8 +1076,6 @@ export const useStore = create<TuneMAState>((set, get) => ({
             : null
         : null;
 
-    const gen = isDirectPlay ? ++playGeneration : playGeneration;
-
     // Start fetching similar tracks in parallel so playback starts with zero added latency
     const similarPromise = singleTrack
       ? maClient
@@ -558,14 +1086,20 @@ export const useStore = create<TuneMAState>((set, get) => ({
           .catch(() => [] as MediaItem[])
       : null;
 
-    const payload = Array.isArray(media)
-      ? media.map(toPlayablePayload)
-      : toPlayablePayload(media);
+    // Fast-start multi-track slices (e.g. clicking a song in a 900-track playlist):
+    // send the clicked track FIRST so streaming starts immediately, then enqueue the remainder.
+    const splitMultiTrack = isDirectPlay && !radioMode && Array.isArray(media) && media.length > 1;
+    const immediatePayload = splitMultiTrack
+      ? toPlayablePayload(media[0])
+      : Array.isArray(media)
+        ? media.map(toPlayablePayload)
+        : toPlayablePayload(media);
+    const trailingTracks = splitMultiTrack ? media.slice(1, 150) : [];
 
     try {
       await maClient.send("player_queues/play_media", {
         queue_id: targetId,
-        media: payload,
+        media: immediatePayload,
         option: effectiveOption,
         radio_mode: radioMode,
       });
@@ -573,6 +1107,38 @@ export const useStore = create<TuneMAState>((set, get) => ({
       else if (option === "add") get().toast("Added to queue", "success");
       else if (radioMode) get().toast("Started radio mix", "success");
       void get().refreshQueueItems(targetId);
+
+      // Re-check whether player/queue already transitioned while the RPC was in flight
+      if (isDirectPlay) {
+        const stNow = get();
+        if (
+          stNow.pendingPlay?.gen === gen &&
+          shouldClearPendingPlay(stNow.pendingPlay, stNow.players[targetId], stNow.queues[targetId])
+        ) {
+          if (pendingPlaySafetyTimer) {
+            clearTimeout(pendingPlaySafetyTimer);
+            pendingPlaySafetyTimer = null;
+          }
+          set({ pendingPlay: null });
+        }
+      }
+
+      // Enqueue remaining playlist/album tracks asynchronously without blocking start latency
+      if (trailingTracks.length > 0 && gen === playGeneration) {
+        void maClient
+          .send("player_queues/play_media", {
+            queue_id: targetId,
+            media: trailingTracks.map(toPlayablePayload),
+            option: "add",
+            radio_mode: false,
+          })
+          .then(() => {
+            if (gen === playGeneration) void get().refreshQueueItems(targetId);
+          })
+          .catch(() => {
+            // Best-effort tail queue; clicked song is already playing
+          });
+      }
 
       // Populate Up Next with similar tracks (or contextual fallback tracks) once replace settles
       if (singleTrack && similarPromise) {
@@ -607,6 +1173,9 @@ export const useStore = create<TuneMAState>((set, get) => ({
         });
       }
     } catch (err) {
+      if (isDirectPlay) {
+        set((st) => (st.pendingPlay?.gen === gen ? { pendingPlay: null } : st));
+      }
       get().toast(
         `Playback failed: ${err instanceof Error ? err.message : String(err)}`,
         "error"
@@ -744,11 +1313,47 @@ export const useStore = create<TuneMAState>((set, get) => ({
   },
 
   toggleFavorite: async (item) => {
+    const canon = canonicalMediaKey(item);
+    const currentlyFav = isItemFavorite(item, get().favoriteOverrides);
+    const nextFav = !currentlyFav;
+
+    // Optimistic update across sidebar, DetailPage, TrackRow, and NowPlayingSheet
+    set((st) => ({
+      favoriteOverrides: {
+        ...st.favoriteOverrides,
+        ...(item.uri ? { [item.uri]: nextFav } : {}),
+        [canon]: nextFav,
+      },
+      playlists:
+        item.media_type === "playlist"
+          ? st.playlists.map((pl) =>
+              canonicalMediaKey(pl) === canon ? { ...pl, favorite: nextFav } : pl
+            )
+          : st.playlists,
+    }));
+
     try {
-      if (item.favorite) {
+      if (currentlyFav) {
+        let libraryItemId = item.item_id;
+        if (item.provider !== "library") {
+          const matchFromPlaylists =
+            item.media_type === "playlist"
+              ? get().playlists.find((pl) => canonicalMediaKey(pl) === canon)
+              : undefined;
+          if (matchFromPlaylists) {
+            libraryItemId = matchFromPlaylists.item_id;
+          } else if (item.uri) {
+            const resolved = await maClient
+              .send<MediaItem>("music/item_by_uri", { uri: item.uri })
+              .catch(() => null);
+            if (resolved?.provider === "library" && resolved.item_id) {
+              libraryItemId = resolved.item_id;
+            }
+          }
+        }
         await maClient.send("music/favorites/remove_item", {
           media_type: item.media_type,
-          library_item_id: item.item_id,
+          library_item_id: libraryItemId,
         });
         get().toast("Removed from favorites", "info");
       } else {
@@ -756,6 +1361,20 @@ export const useStore = create<TuneMAState>((set, get) => ({
         get().toast("Added to favorites", "success");
       }
     } catch (err) {
+      // Revert optimistic override on failure
+      set((st) => ({
+        favoriteOverrides: {
+          ...st.favoriteOverrides,
+          ...(item.uri ? { [item.uri]: currentlyFav } : {}),
+          [canon]: currentlyFav,
+        },
+        playlists:
+          item.media_type === "playlist"
+            ? st.playlists.map((pl) =>
+                canonicalMediaKey(pl) === canon ? { ...pl, favorite: currentlyFav } : pl
+              )
+            : st.playlists,
+      }));
       get().toast(err instanceof Error ? err.message : "Could not update favorite", "error");
     }
   },
@@ -781,6 +1400,14 @@ export const useStore = create<TuneMAState>((set, get) => ({
         target_queue_id: targetQueueId,
         auto_play: true,
       });
+      set((st) => {
+        if (st.playingContext?.playerId === sourceQueueId) {
+          const moved = { ...st.playingContext, playerId: targetQueueId };
+          savePlayingContext(moved);
+          return { playingContext: moved };
+        }
+        return st;
+      });
       get().selectPlayer(targetQueueId);
       const targetName = isTargetLocal
         ? "This browser"
@@ -797,9 +1424,40 @@ export const useStore = create<TuneMAState>((set, get) => ({
   },
 
   playQueueIndex: async (queueId, indexOrItemId) => {
+    const gen = ++playGeneration;
+    const queueList = get().queueItems[queueId] || [];
+    const targetQi = queueList.find(
+      (qi, idx) => qi.queue_item_id === indexOrItemId || idx === indexOrItemId
+    );
+    const targetTrack = targetQi?.media_item ?? null;
+    const prevPlayer = get().players[queueId];
+    const prevQueue = get().queues[queueId];
+    const previousUri =
+      prevQueue?.current_item?.media_item?.uri || prevPlayer?.current_media?.uri || null;
+    set((st) => ({
+      pendingPlay: {
+        gen,
+        playerId: queueId,
+        trackUri: targetTrack?.uri ?? null,
+        trackKey: targetTrack ? canonicalMediaKey(targetTrack) : null,
+        playlistKey:
+          st.playingContext?.playerId === queueId ? st.playingContext.playlistKey : null,
+        previousUri,
+        startedAt: Date.now(),
+      },
+    }));
+    if (pendingPlaySafetyTimer) clearTimeout(pendingPlaySafetyTimer);
+    pendingPlaySafetyTimer = setTimeout(() => {
+      pendingPlaySafetyTimer = null;
+      set((st) => (st.pendingPlay?.gen === gen ? { pendingPlay: null } : st));
+    }, 15000);
+
     if (get().sendspin.clientId && queueId === get().sendspin.clientId) {
       const ready = await get().ensureLocalPlayerReady(true);
-      if (!ready) return;
+      if (!ready) {
+        set((st) => (st.pendingPlay?.gen === gen ? { pendingPlay: null } : st));
+        return;
+      }
     }
     try {
       await maClient.send("player_queues/play_index", {
@@ -807,6 +1465,7 @@ export const useStore = create<TuneMAState>((set, get) => ({
         index: indexOrItemId,
       });
     } catch (err) {
+      set((st) => (st.pendingPlay?.gen === gen ? { pendingPlay: null } : st));
       get().toast(err instanceof Error ? err.message : "Could not play queue item", "error");
     }
   },
@@ -826,7 +1485,15 @@ export const useStore = create<TuneMAState>((set, get) => ({
   clearQueue: async (queueId) => {
     try {
       await maClient.send("player_queues/clear", { queue_id: queueId });
-      set((st) => ({ queueItems: { ...st.queueItems, [queueId]: [] } }));
+      set((st) => {
+        const dropCtx = st.playingContext?.playerId === queueId;
+        if (dropCtx) savePlayingContext(null);
+        return {
+          queueItems: { ...st.queueItems, [queueId]: [] },
+          ...(dropCtx ? { playingContext: null } : {}),
+          ...(st.pendingPlay?.playerId === queueId ? { pendingPlay: null } : {}),
+        };
+      });
       get().toast("Queue cleared", "info");
     } catch (err) {
       get().toast(err instanceof Error ? err.message : "Could not clear queue", "error");

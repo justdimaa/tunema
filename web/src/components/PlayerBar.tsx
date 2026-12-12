@@ -18,6 +18,7 @@ import {
 import { resolveImageUrl } from "../api/maClient";
 import { useStore } from "../store/useStore";
 import { computeElapsed, formatPlayerLabel, formatTime, playerCapabilities } from "../utils/format";
+import { isItemFavorite } from "../utils/playlists";
 import { EqBars } from "./SpeakerPicker";
 import { VolumeSlider } from "./VolumeSlider";
 
@@ -40,6 +41,8 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({ variant = "all" }) => {
   const toggleShuffle = useStore((s) => s.toggleShuffle);
   const cycleRepeat = useStore((s) => s.cycleRepeat);
   const toggleFavorite = useStore((s) => s.toggleFavorite);
+  const favoriteOverrides = useStore((s) => s.favoriteOverrides);
+  const pendingPlay = useStore((s) => s.pendingPlay);
   const sendspin = useStore((s) => s.sendspin);
 
   const [nowSec, setNowSec] = useState(() => Date.now() / 1000);
@@ -48,6 +51,9 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({ variant = "all" }) => {
   const player = activePlayerId ? players[activePlayerId] : null;
   const queue = activePlayerId ? queues[activePlayerId] : null;
   const isPlaying = (queue?.state || player?.playback_state) === "playing";
+  const isStartingPlayback = Boolean(
+    activePlayerId && pendingPlay?.playerId === activePlayerId
+  );
 
   useEffect(() => {
     if (!isPlaying) return;
@@ -129,9 +135,11 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({ variant = "all" }) => {
               onClick={() => void togglePlayPause()}
               disabled={!hasPlayableTarget}
               className="flex h-11 w-11 items-center justify-center rounded-full text-white transition hover:bg-white/10 active:scale-95 disabled:opacity-35"
-              aria-label={isPlaying ? "Pause" : "Play"}
+              aria-label={isStartingPlayback ? "Loading playback" : isPlaying ? "Pause" : "Play"}
             >
-              {isPlaying ? (
+              {isStartingPlayback ? (
+                <Loader2 className="h-5 w-5 animate-spin text-white" />
+              ) : isPlaying ? (
                 <Pause className="h-6 w-6 fill-current" />
               ) : (
                 <Play className="h-6 w-6 translate-x-[1px] fill-current" />
@@ -177,11 +185,17 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({ variant = "all" }) => {
                   void toggleFavorite(currentItem);
                 }}
                 className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition hover:bg-white/10 ${
-                  currentItem.favorite ? "text-[#ff0033]" : "text-neutral-400 hover:text-white"
+                  isItemFavorite(currentItem, favoriteOverrides)
+                    ? "text-[#ff0033]"
+                    : "text-neutral-400 hover:text-white"
                 }`}
                 aria-label="Favorite"
               >
-                <Heart className={`h-4 w-4 ${currentItem.favorite ? "fill-current" : ""}`} />
+                <Heart
+                  className={`h-4 w-4 ${
+                    isItemFavorite(currentItem, favoriteOverrides) ? "fill-current" : ""
+                  }`}
+                />
               </button>
             )}
           </div>
@@ -317,9 +331,11 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({ variant = "all" }) => {
             }}
             disabled={!hasPlayableTarget}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-black shadow-md transition active:scale-95 disabled:opacity-40"
-            aria-label={isPlaying ? "Pause" : "Play"}
+            aria-label={isStartingPlayback ? "Loading playback" : isPlaying ? "Pause" : "Play"}
           >
-            {isPlaying ? (
+            {isStartingPlayback ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : isPlaying ? (
               <Pause className="h-4 w-4 fill-current" />
             ) : (
               <Play className="h-4 w-4 translate-x-[0.5px] fill-current" />

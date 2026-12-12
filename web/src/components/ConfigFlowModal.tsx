@@ -36,6 +36,7 @@ function initValuesFromEntries(entries: ConfigEntry[]): Record<string, unknown> 
 export const ConfigFlowModal: React.FC<ConfigFlowModalProps> = ({ mode, onClose }) => {
   const refreshProviders = useStore((s) => s.refreshProviders);
   const refreshCoreState = useStore((s) => s.refreshCoreState);
+  const refreshPlaylists = useStore((s) => s.refreshPlaylists);
   const toast = useStore((s) => s.toast);
 
   const [step, setStep] = useState<SetupFlowStep | null>(null);
@@ -60,6 +61,7 @@ export const ConfigFlowModal: React.FC<ConfigFlowModalProps> = ({ mode, onClose 
       try {
         if (mode.kind === "edit") {
           const entries = await maClient.send<ConfigEntry[]>("config/providers/get_entries", {
+            provider_domain: mode.domain,
             instance_id: mode.instanceId,
           });
           if (!cancelled) {
@@ -153,6 +155,7 @@ export const ConfigFlowModal: React.FC<ConfigFlowModalProps> = ({ mode, onClose 
         });
         await refreshProviders();
         await refreshCoreState();
+        void refreshPlaylists();
         toast(`Saved ${mode.name}`, "success");
         onClose();
       } else if (step) {

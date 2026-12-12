@@ -1,10 +1,36 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { AlertCircle, Heart, Loader2, Search, Settings2, X } from "lucide-react";
+import {
+  AlertCircle,
+  Heart,
+  Loader2,
+  Plus,
+  Search,
+  Settings2,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 import { maClient } from "../api/maClient";
 import type { MediaItem } from "../api/types";
 import { useStore } from "../store/useStore";
+import {
+  isActivePlaybackPlaying,
+  isPlaylistCurrentlyLoading,
+  isPlaylistCurrentlyPlaying,
+  isTrackCurrentlyLoading,
+  matchesActiveTrack,
+} from "../utils/playback";
+import {
+  canonicalMediaKey,
+  getPlaylistCreateProviders,
+  isBuiltInAutoMix,
+  isItemFavorite,
+  playlistSubtitle,
+} from "../utils/playlists";
 import { MediaCard } from "../components/MediaCard";
+import { PlaylistActionMenu, PlaylistViewPopover } from "../components/PlaylistActionMenu";
+import type { PortalAnchor } from "../components/PortalMenu";
+import { getMediaProviderDomain } from "../components/ProviderIcon";
 import { TrackRow } from "../components/TrackRow";
 
 type LibSubTab = "playlists" | "tracks" | "albums" | "artists";
@@ -13,22 +39,36 @@ export const LibraryPage: React.FC = () => {
   const providers = useStore((s) => s.providers);
   const manifests = useStore((s) => s.manifests);
   const players = useStore((s) => s.players);
+  const queues = useStore((s) => s.queues);
   const activePlayerId = useStore((s) => s.activePlayerId);
+  const pendingPlay = useStore((s) => s.pendingPlay);
+  const playingContext = useStore((s) => s.playingContext);
   const navigate = useStore((s) => s.navigate);
   const playMedia = useStore((s) => s.playMedia);
+  const storePlaylists = useStore((s) => s.playlists);
+  const storePlaylistsLoading = useStore((s) => s.playlistsLoading);
+  const storePlaylistsLoaded = useStore((s) => s.playlistsLoaded);
+  const sidebarPrefs = useStore((s) => s.sidebarPrefs);
+  const favoriteOverrides = useStore((s) => s.favoriteOverrides);
+  const setPlaylistModal = useStore((s) => s.setPlaylistModal);
 
   const [subTab, setSubTab] = useState<LibSubTab>("playlists");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [filterText, setFilterText] = useState("");
-  const [items, setItems] = useState<MediaItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [fetchedItems, setFetchedItems] = useState<MediaItem[]>([]);
+  const [fetchedLoading, setFetchedLoading] = useState(false);
   const [dismissedJfHint, setDismissedJfHint] = useState(false);
+  const [viewAnchor, setViewAnchor] = useState<PortalAnchor | null>(null);
+  const [cardMenu, setCardMenu] = useState<{ playlist: MediaItem; anchor: PortalAnchor } | null>(
+    null
+  );
 
   const scrollParentRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (subTab === "playlists") return;
     let cancelled = false;
-    setLoading(true);
+    setFetchedLoading(true);
 
     const cmd = `music/${subTab}/library_items`;
     maClient
@@ -39,19 +79,64 @@ export const LibraryPage: React.FC = () => {
         offset: 0,
       })
       .then((res) => {
-        if (!cancelled) setItems(Array.isArray(res) ? res : []);
+        if (!cancelled) setFetchedItems(Array.isArray(res) ? res : []);
       })
       .catch(() => {
-        if (!cancelled) setItems([]);
+        if (!cancelled) setFetchedItems([]);
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setFetchedLoading(false);
       });
 
     return () => {
       cancelled = true;
     };
   }, [subTab, favoritesOnly, filterText]);
+
+  const pinnedKeyOrder = useMemo(() => {
+    const map = new Map<string, number>();
+    sidebarPrefs.pinned.forEach((ref, idx) => {
+      if (ref.mediaType === "playlist") map.set(ref.key, idx);
+    });
+    return map;
+  }, [sidebarPrefs.pinned]);
+
+  const hiddenKeys = useMemo(() => new Set(sidebarPrefs.hidden), [sidebarPrefs.hidden]);
+
+  const canCreatePlaylist = useMemo(
+    () => getPlaylistCreateProviders(providers).length > 0,
+    [providers]
+  );
+
+  // In Library -> Playlists, keep all library playlists reachable (even if hidden from the sidebar),
+  // ordered Pinned -> Your playlists -> Built-in smart mixes.
+  const libraryPlaylists = useMemo(() => {
+    const q = filterText.trim().toLowerCase();
+    const pinnedBucket: Array<{ pl: MediaItem; order: number }> = [];
+    const userBucket: MediaItem[] = [];
+    const mixBucket: MediaItem[] = [];
+
+    for (const pl of storePlaylists) {
+      if (favoritesOnly && !isItemFavorite(pl, favoriteOverrides)) continue;
+      if (q && !pl.name.toLowerCase().includes(q) && !(pl.owner || "").toLowerCase().includes(q)) {
+        continue;
+      }
+      const key = canonicalMediaKey(pl);
+      const pinIdx = pinnedKeyOrder.get(key);
+      if (pinIdx !== undefined) {
+        pinnedBucket.push({ pl, order: pinIdx });
+      } else if (isBuiltInAutoMix(pl)) {
+        mixBucket.push(pl);
+      } else {
+        userBucket.push(pl);
+      }
+    }
+    pinnedBucket.sort((a, b) => a.order - b.order);
+    return [...pinnedBucket.map((x) => x.pl), ...userBucket, ...mixBucket];
+  }, [storePlaylists, favoritesOnly, filterText, favoriteOverrides, pinnedKeyOrder]);
+
+  const items = subTab === "playlists" ? libraryPlaylists : fetchedItems;
+  const loading = subTab === "playlists" ? storePlaylistsLoading && !storePlaylistsLoaded : fetchedLoading;
 
   const hasUnmaintainedJellyfin = useMemo(
     () =>
@@ -70,8 +155,8 @@ export const LibraryPage: React.FC = () => {
   );
 
   const activePlayer = activePlayerId ? players[activePlayerId] : null;
-  const activeUri = activePlayer?.current_media?.uri ?? null;
-  const activeIsPlaying = activePlayer?.playback_state === "playing";
+  const activeQueue = activePlayerId ? queues[activePlayerId] : null;
+  const activeIsPlaying = isActivePlaybackPlaying(activePlayer, activeQueue);
 
   const rowVirtualizer = useVirtualizer({
     count: subTab === "tracks" ? items.length : 0,
@@ -125,6 +210,35 @@ export const LibraryPage: React.FC = () => {
             <Heart className={`h-4 w-4 ${favoritesOnly ? "fill-current" : ""}`} />
             Favorites
           </button>
+
+          {subTab === "playlists" && canCreatePlaylist && (
+            <button
+              type="button"
+              onClick={() => setPlaylistModal({ kind: "create" })}
+              className="liquid-glass-chip inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-white/90 transition hover:text-white"
+            >
+              <Plus className="h-4 w-4" /> New playlist
+            </button>
+          )}
+
+          {subTab === "playlists" && (
+            <button
+              type="button"
+              onClick={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                setViewAnchor((prev) =>
+                  prev ? null : { kind: "rect", rect, preferredSide: "bottom-right" }
+                );
+              }}
+              aria-label="Playlist sort & sidebar options"
+              title="Sort & sidebar options"
+              className={`liquid-glass-orb flex h-9 w-9 items-center justify-center rounded-full transition ${
+                viewAnchor ? "bg-white/[0.18] text-white" : "text-white/80 hover:text-white"
+              }`}
+            >
+              <SlidersHorizontal className="h-4 w-4" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -209,6 +323,11 @@ export const LibraryPage: React.FC = () => {
           >
             {rowVirtualizer.getVirtualItems().map((vRow) => {
               const track = items[vRow.index];
+              const trackLoading = isTrackCurrentlyLoading(track, pendingPlay, activePlayerId);
+              const trackPlaying =
+                !trackLoading &&
+                activeIsPlaying &&
+                matchesActiveTrack(track, activePlayer, activeQueue);
               return (
                 <div
                   key={track.uri}
@@ -222,7 +341,8 @@ export const LibraryPage: React.FC = () => {
                 >
                   <TrackRow
                     item={track}
-                    isPlaying={activeIsPlaying && activeUri === track.uri}
+                    isLoading={trackLoading}
+                    isPlaying={trackPlaying}
                     onPlay={() =>
                       void playMedia(items.slice(vRow.index, vRow.index + 100), "replace")
                     }
@@ -233,13 +353,52 @@ export const LibraryPage: React.FC = () => {
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-x-4 gap-y-6 pb-8 sm:grid-cols-[repeat(auto-fill,minmax(172px,1fr))] 2xl:gap-x-5">
-            {items.map((item) => (
-              <MediaCard key={item.uri} item={item} fluid />
-            ))}
+            {items.map((item) => {
+              if (subTab === "playlists") {
+                const key = canonicalMediaKey(item);
+                const pinned = pinnedKeyOrder.has(key);
+                const hiddenInSidebar = hiddenKeys.has(key);
+                const plLoading = isPlaylistCurrentlyLoading(item, pendingPlay, activePlayerId);
+                const plPlaying =
+                  !plLoading &&
+                  isPlaylistCurrentlyPlaying(
+                    item,
+                    playingContext,
+                    activePlayerId,
+                    activePlayer,
+                    activeQueue
+                  );
+                return (
+                  <MediaCard
+                    key={item.uri}
+                    item={item}
+                    fluid
+                    pinned={pinned}
+                    isLoading={plLoading}
+                    isPlaying={plPlaying}
+                    providerDomain={getMediaProviderDomain(item)}
+                    subtitleOverride={
+                      hiddenInSidebar
+                        ? `${playlistSubtitle(item)} • Hidden in sidebar`
+                        : playlistSubtitle(item)
+                    }
+                    onOpenMenu={(anchor) => setCardMenu({ playlist: item, anchor })}
+                  />
+                );
+              }
+              return <MediaCard key={item.uri} item={item} fluid />;
+            })}
           </div>
         )}
       </div>
       </div>
+
+      <PlaylistViewPopover anchor={viewAnchor} onClose={() => setViewAnchor(null)} />
+      <PlaylistActionMenu
+        playlist={cardMenu?.playlist ?? null}
+        anchor={cardMenu?.anchor ?? null}
+        onClose={() => setCardMenu(null)}
+      />
     </div>
   );
 };

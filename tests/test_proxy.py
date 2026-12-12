@@ -22,17 +22,23 @@ def _load_proxy_module():
         "homeassistant.components.http",
         "homeassistant.helpers",
         "homeassistant.helpers.aiohttp_client",
+        "homeassistant.helpers.storage",
     ):
         sys.modules.setdefault(mod_name, types.ModuleType(mod_name))
 
     sys.modules["homeassistant.core"].HomeAssistant = object  # type: ignore[attr-defined]
     sys.modules["homeassistant.components.http"].HomeAssistantView = object  # type: ignore[attr-defined]
     sys.modules["homeassistant.helpers.aiohttp_client"].async_get_clientsession = lambda _: None  # type: ignore[attr-defined]
+    sys.modules["homeassistant.helpers.storage"].Store = object  # type: ignore[attr-defined]
 
     # Stub aiohttp so tests run even in bare Python environments
     if "aiohttp" not in sys.modules:
         aiohttp_mod = types.ModuleType("aiohttp")
         aiohttp_mod.WSMsgType = types.SimpleNamespace(TEXT=1, BINARY=2, CLOSE=8, CLOSING=9, CLOSED=10)  # type: ignore[attr-defined]
+
+        def _fake_json_response(data=None, *, status=200, headers=None):
+            return types.SimpleNamespace(data=data, status=status, headers=headers or {})
+
         aiohttp_mod.web = types.SimpleNamespace(  # type: ignore[attr-defined]
             Request=object,
             Response=object,
@@ -40,7 +46,7 @@ def _load_proxy_module():
             FileResponse=object,
             WebSocketResponse=object,
             HTTPFound=Exception,
-            json_response=lambda *a, **k: None,
+            json_response=_fake_json_response,
         )
         aiohttp_mod.ClientError = Exception  # type: ignore[attr-defined]
         aiohttp_mod.ClientTimeout = lambda **k: k  # type: ignore[attr-defined]
@@ -202,6 +208,129 @@ def test_panel_registration_handles_safe_area_across_ha_versions():
     assert calls == [{"handle_safe_area": True}, {"legacy": True}]
 
 
+def test_preferences_store_isolation_sanitization_and_csrf():
+    import asyncio
+    import json
+
+    proxy = _load_proxy_module()
+
+    class MemoryStore:
+        def __init__(self):
+            self.saved = None
+
+        async def async_load(self):
+            return self.saved
+
+        async def async_save(self, data):
+            self.saved = json.loads(json.dumps(data))
+
+    store = proxy.TuneMAPreferencesStore(object(), store=MemoryStore())
+
+    async def run_store_checks():
+        # Field-level merge, deduplication, invalid sort rejection, and per-user isolation
+        res1 = await store.async_patch(
+            "user-a",
+            {
+                "sidebar": {
+                    "pinned": [
+                        {"key": "ytmusic:PL1", "mediaType": "playlist", "uri": "library://playlist/1"},
+                        {"key": "ytmusic:PL1", "mediaType": "playlist", "uri": "library://playlist/1"},
+                        {"key": "builtin:abc", "mediaType": "invalid", "uri": "library://playlist/2"},
+                    ],
+                    "hidden": ["builtin:random_tracks", "builtin:random_tracks", ""],
+                    "sort": "added",
+                    "showBuiltInMixes": False,
+                }
+            },
+        )
+        assert res1["sidebar"]["pinned"] == [
+            {"key": "ytmusic:PL1", "mediaType": "playlist", "uri": "library://playlist/1"},
+            {"key": "builtin:abc", "mediaType": "playlist", "uri": "library://playlist/2"},
+        ]
+        assert res1["sidebar"]["hidden"] == ["builtin:random_tracks"]
+        assert res1["sidebar"]["sort"] == "added"
+        assert res1["sidebar"]["showBuiltInMixes"] is False
+
+        # Partial patch preserves untouched fields and ignores invalid sort
+        res2 = await store.async_patch(
+            "user-a",
+            {"sidebar": {"favoritesOnly": True, "sort": "bogus_sort"}},
+        )
+        assert res2["sidebar"]["sort"] == "added"
+        assert res2["sidebar"]["favoritesOnly"] is True
+        assert res2["sidebar"]["hidden"] == ["builtin:random_tracks"]
+
+        # Different HA user stays completely isolated
+        user_b = await store.async_get("user-b")
+        assert user_b == {"sidebar": {}}
+
+        # HTTP view enforces CSRF header, JSON content-type, and payload cap
+        sessions = proxy.TuneMASessionManager(secret_key=b"prefs-test-secret-0123456789abcd")
+        cookie = sessions.sign_session("user-a", ttl=3600)
+        runtime = proxy.TuneMARuntime(
+            ma_url="http://ma.local:8095",
+            ma_token="tok",
+            sidebar_title="Music",
+            panel_path="tunema",
+            www_dir=Path("."),
+            sessions=sessions,
+            preferences=store,
+        )
+        view = proxy.TuneMAPreferencesView(lambda: runtime)
+
+        class FakeContent:
+            def __init__(self, payload: bytes):
+                self._payload = payload
+
+            async def read(self, n: int = -1) -> bytes:
+                return self._payload[:n] if n >= 0 else self._payload
+
+        class FakeRequest:
+            def __init__(self, headers=None, body=b"{}", content_type="application/json"):
+                self.cookies = {proxy.SESSION_COOKIE_NAME: cookie}
+                self.headers = headers or {}
+                self.content_type = content_type
+                self.content = FakeContent(body)
+
+            def get(self, _k, default=None):
+                return default
+
+        # Missing CSRF header -> 403
+        r_csrf = await view.patch(FakeRequest(headers={}, body=b'{"sidebar":{"sort":"name"}}'))
+        assert r_csrf.status == 403
+
+        # Wrong content-type -> 415
+        r_ct = await view.patch(
+            FakeRequest(
+                headers={proxy.PREFERENCES_CSRF_HEADER: "1"},
+                body=b'{"sidebar":{"sort":"name"}}',
+                content_type="text/plain",
+            )
+        )
+        assert r_ct.status == 415
+
+        # Oversized body -> 413
+        r_big = await view.patch(
+            FakeRequest(
+                headers={proxy.PREFERENCES_CSRF_HEADER: "1"},
+                body=b"x" * (proxy.PREFERENCES_MAX_BYTES + 10),
+            )
+        )
+        assert r_big.status == 413
+
+        # Valid PATCH -> 200 and persisted
+        r_ok = await view.patch(
+            FakeRequest(
+                headers={proxy.PREFERENCES_CSRF_HEADER: "1"},
+                body=b'{"sidebar":{"sort":"name"}}',
+            )
+        )
+        assert r_ok.status == 200
+        assert r_ok.data["sidebar"]["sort"] == "name"
+
+    asyncio.run(run_store_checks())
+
+
 if __name__ == "__main__":
     import tempfile
 
@@ -212,4 +341,5 @@ if __name__ == "__main__":
     test_ma_ws_url_conversion()
     test_sendspin_upstream_auth_handshake()
     test_panel_registration_handles_safe_area_across_ha_versions()
+    test_preferences_store_isolation_sanitization_and_csrf()
     print("All Python proxy tests passed!")

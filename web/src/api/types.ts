@@ -103,6 +103,8 @@ export interface MediaItem {
   album?: ItemMapping | null;
   owner?: string | null;
   is_editable?: boolean;
+  is_dynamic?: boolean;
+  position?: number;
   image?: MediaItemImage | null;
   metadata?: MediaItemMetadata;
   provider_mappings?: ProviderMapping[];
@@ -357,4 +359,20 @@ export interface BootstrapConfig {
   sidebarTitle: string;
   hasServerToken: boolean;
   serverTokenSentinel: string | null;
+}
+
+export type SidebarSortMode = "recent" | "added" | "name";
+
+export interface PinnedRef {
+  key: string;
+  mediaType: "playlist" | "album" | "artist" | "radio";
+  uri: string;
+}
+
+export interface SidebarPreferences {
+  pinned: PinnedRef[];
+  hidden: string[];
+  sort: SidebarSortMode;
+  showBuiltInMixes: boolean;
+  favoritesOnly: boolean;
 }

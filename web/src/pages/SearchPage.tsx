@@ -4,6 +4,13 @@ import { maClient, resolveImageUrl } from "../api/maClient";
 import type { MediaItem, SearchResults } from "../api/types";
 import { useStore } from "../store/useStore";
 import { mediaSubtitle } from "../utils/format";
+import {
+  isActivePlaybackPlaying,
+  isPlaylistCurrentlyLoading,
+  isPlaylistCurrentlyPlaying,
+  isTrackCurrentlyLoading,
+  matchesActiveTrack,
+} from "../utils/playback";
 import { MediaCard } from "../components/MediaCard";
 import { TrackRow } from "../components/TrackRow";
 
@@ -13,7 +20,10 @@ export const SearchPage: React.FC = () => {
   const playMedia = useStore((s) => s.playMedia);
   const navigate = useStore((s) => s.navigate);
   const players = useStore((s) => s.players);
+  const queues = useStore((s) => s.queues);
   const activePlayerId = useStore((s) => s.activePlayerId);
+  const pendingPlay = useStore((s) => s.pendingPlay);
+  const playingContext = useStore((s) => s.playingContext);
 
   const [libraryOnly, setLibraryOnly] = useState(false);
   const [results, setResults] = useState<SearchResults | null>(null);
@@ -54,8 +64,8 @@ export const SearchPage: React.FC = () => {
   }, [query, libraryOnly]);
 
   const activePlayer = activePlayerId ? players[activePlayerId] : null;
-  const activeUri = activePlayer?.current_media?.uri ?? null;
-  const activeIsPlaying = activePlayer?.playback_state === "playing";
+  const activeQueue = activePlayerId ? queues[activePlayerId] : null;
+  const activeIsPlaying = isActivePlaybackPlaying(activePlayer, activeQueue);
   const topResult: MediaItem | null =
     results?.tracks?.[0] ||
     results?.artists?.[0] ||
@@ -215,14 +225,22 @@ export const SearchPage: React.FC = () => {
               <section className="space-y-2">
                 <h2 className="text-lg font-bold text-white">Songs</h2>
                 <div className="space-y-0.5">
-                  {results!.tracks.slice(0, 6).map((t) => (
-                    <TrackRow
-                      key={t.uri}
-                      item={t}
-                      isPlaying={activeIsPlaying && activeUri === t.uri}
-                      onPlay={() => void playMedia(t, "replace", false, results!.tracks)}
-                    />
-                  ))}
+                  {results!.tracks.slice(0, 6).map((t) => {
+                    const trackLoading = isTrackCurrentlyLoading(t, pendingPlay, activePlayerId);
+                    const trackPlaying =
+                      !trackLoading &&
+                      activeIsPlaying &&
+                      matchesActiveTrack(t, activePlayer, activeQueue);
+                    return (
+                      <TrackRow
+                        key={t.uri}
+                        item={t}
+                        isLoading={trackLoading}
+                        isPlaying={trackPlaying}
+                        onPlay={() => void playMedia(t, "replace", false, results!.tracks)}
+                      />
+                    );
+                  })}
                 </div>
               </section>
             )}
@@ -254,9 +272,26 @@ export const SearchPage: React.FC = () => {
             <section className="space-y-3">
               <h2 className="text-lg font-bold text-white">Playlists</h2>
               <div className="no-scrollbar flex gap-4 overflow-x-auto pb-1">
-                {results!.playlists.map((p) => (
-                  <MediaCard key={p.uri} item={p} />
-                ))}
+                {results!.playlists.map((p) => {
+                  const plLoading = isPlaylistCurrentlyLoading(p, pendingPlay, activePlayerId);
+                  const plPlaying =
+                    !plLoading &&
+                    isPlaylistCurrentlyPlaying(
+                      p,
+                      playingContext,
+                      activePlayerId,
+                      activePlayer,
+                      activeQueue
+                    );
+                  return (
+                    <MediaCard
+                      key={p.uri}
+                      item={p}
+                      isLoading={plLoading}
+                      isPlaying={plPlaying}
+                    />
+                  );
+                })}
               </div>
             </section>
           )}
