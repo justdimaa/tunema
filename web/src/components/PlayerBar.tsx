@@ -31,6 +31,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({ variant = "all" }) => {
   const activePlayerId = useStore((s) => s.activePlayerId);
   const nowPlayingOpen = useStore((s) => s.nowPlayingOpen);
   const setNowPlayingOpen = useStore((s) => s.setNowPlayingOpen);
+  const speakerPickerOpen = useStore((s) => s.speakerPickerOpen);
   const setSpeakerPickerOpen = useStore((s) => s.setSpeakerPickerOpen);
   const togglePlayPause = useStore((s) => s.togglePlayPause);
   const nextTrack = useStore((s) => s.nextTrack);
@@ -228,9 +229,14 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({ variant = "all" }) => {
             {/* Speaker Output Pill */}
             <button
               type="button"
-              onClick={() => setSpeakerPickerOpen(true)}
-              className="ml-1 inline-flex max-w-[200px] items-center gap-2 rounded-full border border-white/12 bg-white/[0.07] px-3.5 py-1.5 text-sm font-medium text-white transition hover:border-white/25 hover:bg-white/[0.14]"
-              title="Switch speaker"
+              onClick={() => setSpeakerPickerOpen(!speakerPickerOpen)}
+              aria-expanded={speakerPickerOpen}
+              className={`ml-1 inline-flex max-w-[200px] items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium text-white transition ${
+                speakerPickerOpen
+                  ? "border-white/35 bg-white/[0.18] shadow-[0_0_20px_rgba(255,255,255,0.12)]"
+                  : "border-white/12 bg-white/[0.07] hover:border-white/25 hover:bg-white/[0.14]"
+              }`}
+              title={speakerPickerOpen ? "Close speakers" : "Switch speaker"}
             >
               {isPlaying ? (
                 <EqBars className="h-3" />
